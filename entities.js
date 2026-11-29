@@ -2,6 +2,28 @@
 // entities.js — 敵人、道具、金幣、浮動文字的生成/更新/繪製。
 // =====================================================================
 
+// 連續擊倒獎勵表：第 1~7 隻依序給予 200 ~ 8000 分，第 8 隻起（含之後每一隻）直接獎勵 1UP（無 10000 分）
+const COMBO_SCORE_STEPS = [200, 400, 800, 1000, 2000, 4000, 8000];
+let airStompCombo = 0; // 空中連續踩踏擊倒數（雙腳落地時歸零；踢龜殼不算）
+let starKillCombo = 0; // 無敵星星期間連續撞飛擊倒數（星星結束或新吃星星時歸零）
+
+function awardComboKill(comboCount, x, y, sfxName = "kick") {
+  if (comboCount <= COMBO_SCORE_STEPS.length) {
+    let pts = COMBO_SCORE_STEPS[comboCount - 1];
+    score += pts;
+    if (sfxName) playSFX(sfxName);
+    floatingTexts.push({
+      text: "+" + pts,
+      x: x,
+      y: y - 20,
+      vy: -1.5,
+      life: 48
+    });
+  } else {
+    triggerOneUp(x, y);
+  }
+}
+
 function triggerOneUp(x, y) {
   lives++;
   playSFX("1up");
@@ -33,6 +55,8 @@ function addCoinAndScore(cx, cy) {
 
 function spawnLevelEnemies(lvl) {
   enemies = [];
+  airStompCombo = 0;
+  starKillCombo = 0;
   const createEnemy = (type, col, row) => {
     let h = type === "goomba" ? 30 : 38;
     return {
@@ -45,6 +69,7 @@ function spawnLevelEnemies(lvl) {
       vx: -1.4,
       vy: 0,
       shellMoving: false,
+      shellKillCombo: 0,
       dead: false,
       flyPhase: random(TWO_PI),
       stunTimer: 0,
@@ -52,6 +77,23 @@ function spawnLevelEnemies(lvl) {
       knockbackX: 0
     };
   };
+
+  let wNum = (typeof currentWorld !== "undefined") ? currentWorld : 1;
+  let stageKey = wNum + "-" + lvl;
+
+  // 優先讀取 LEVEL_ENEMIES 中對應關卡（例如 "1-1"、"2-1"）的編輯器匯出敵人陣列
+  if (typeof LEVEL_ENEMIES !== "undefined" && Array.isArray(LEVEL_ENEMIES[stageKey])) {
+    for (let item of LEVEL_ENEMIES[stageKey]) {
+      let c = (item.col !== undefined) ? item.col : item.x;
+      let r = (item.row !== undefined) ? item.row : item.y;
+      if (item.type && c !== undefined && r !== undefined) {
+        enemies.push(createEnemy(item.type, c, r));
+      }
+    }
+    return;
+  }
+
+  // 若該關卡尚未設定 LEVEL_ENEMIES，則退回內建預設配置
   if (lvl === 1) {
     enemies.push(createEnemy("goomba", 22, 13));
     enemies.push(createEnemy("goomba", 42, 13));
@@ -80,6 +122,15 @@ function spawnLevelEnemies(lvl) {
 }
 
 function updateEnemies(playerW, playerH, viewWorldW = width) {
+  // 玩家雙腳落地時，空中連續踩踏連擊歸零
+  if (isOnGround || gameState !== "PLAYING") {
+    airStompCombo = 0;
+  }
+  // 無敵星星結束時，星星連擊歸零
+  if (starTimer <= 0) {
+    starKillCombo = 0;
+  }
+
   for (let i = enemies.length - 1; i >= 0; i--) {
     let en = enemies[i];
 
@@ -185,6 +236,7 @@ function updateEnemies(playerW, playerH, viewWorldW = width) {
       }
     }
 
+    // 龜殼滑行撞擊敵人：依該龜殼本次滑行擊倒數給予 200 -> 400 -> 800 -> 1000 -> 2000 -> 4000 -> 8000 -> 1UP
     if (en.type === "shell" && en.shellMoving) {
       for (let j = enemies.length - 1; j >= 0; j--) {
         if (i === j) continue;
@@ -192,9 +244,8 @@ function updateEnemies(playerW, playerH, viewWorldW = width) {
         if (!other.dead && abs(en.x - other.x) < (en.w + other.w) / 2 && abs(en.y - other.y) < (en.h + other.h) / 2) {
           other.dead = true;
           other.vy = -7;
-          score += 400;
-          playSFX("kick");
-          floatingTexts.push({ text: "+400", x: other.x, y: other.y - 20, vy: -1.5, life: 45 });
+          en.shellKillCombo = (en.shellKillCombo || 0) + 1;
+          awardComboKill(en.shellKillCombo, other.x, other.y, "kick");
         }
       }
     }
@@ -222,12 +273,12 @@ function updateEnemies(playerW, playerH, viewWorldW = width) {
         }
       }
 
+      // 無敵星星狀態撞飛敵人：依連續擊倒數量給予 200 -> 400 -> ... -> 8000 -> 1UP
       if (starTimer > 0) {
         en.dead = true;
         en.vy = -8;
-        score += 300;
-        playSFX("kick");
-        floatingTexts.push({ text: "+300", x: en.x, y: en.y - 20, vy: -1.5, life: 45 });
+        starKillCombo++;
+        awardComboKill(starKillCombo, en.x, en.y, "kick");
         continue;
       }
 
@@ -247,32 +298,35 @@ function updateEnemies(playerW, playerH, viewWorldW = width) {
         if (en.type === "goomba") {
           en.dead = true;
           en.vy = -3;
-          score += 200;
-          playSFX("stomp");
-          floatingTexts.push({ text: "+200", x: en.x, y: en.y - 20, vy: -1.5, life: 45 });
+          airStompCombo++;
+          awardComboKill(airStompCombo, en.x, en.y, "stomp");
         } else if (en.type === "parakoopa") {
           en.type = "koopa";
           en.vy = 0;
-          score += 200;
-          playSFX("stomp");
-          floatingTexts.push({ text: "+200", x: en.x, y: en.y - 20, vy: -1.5, life: 45 });
+          airStompCombo++;
+          awardComboKill(airStompCombo, en.x, en.y, "stomp");
         } else if (en.type === "koopa") {
           en.type = "shell";
           en.y += (en.h - 26) / 2;
           en.h = 26;
           en.vx = 0;
           en.shellMoving = false;
-          score += 200;
-          playSFX("stomp");
+          en.shellKillCombo = 0;
+          airStompCombo++;
+          awardComboKill(airStompCombo, en.x, en.y, "stomp");
         } else if (en.type === "shell") {
           if (!en.shellMoving) {
             en.shellMoving = true;
+            en.shellKillCombo = 0;
             en.vx = (characterX < en.x ? 8 : -8);
             playSFX("kick");
           } else {
+            // 踩停滑行中的龜殼：納入 200 -> 400 -> 800 -> ... -> 8000 -> 1UP 連擊算分
             en.shellMoving = false;
+            en.shellKillCombo = 0;
             en.vx = 0;
-            playSFX("stomp");
+            airStompCombo++;
+            awardComboKill(airStompCombo, en.x, en.y, "stomp");
           }
         }
       } else if (inChrono && en.isChronoStun && en.stunTimer > 0) {
@@ -302,10 +356,11 @@ function updateEnemies(playerW, playerH, viewWorldW = width) {
         floatingTexts.push({ text: "KNOCKBACK!", x: en.x - 32, y: en.y - 25, vy: -1.4, life: 45 });
         continue;
       } else if (en.type === "shell" && !en.shellMoving) {
+        // 側面踢出靜止龜殼：不算擊倒，不加分，重置該龜殼連擊數
         let isSpeedBoost = (powerType === "speed" && currentSprintBonus > 0.2);
         en.shellMoving = true;
+        en.shellKillCombo = 0;
         en.vx = (characterX < en.x ? 1 : -1) * (isSpeedBoost ? 16 : 8);
-        score += 100;
         playSFX("kick");
         if (isSpeedBoost) {
           floatingTexts.push({ text: "2X SHELL SPEED!", x: en.x - 45, y: en.y - 25, vy: -1.4, life: 50 });
@@ -314,7 +369,6 @@ function updateEnemies(playerW, playerH, viewWorldW = width) {
         let dir = (en.vx !== 0) ? Math.sign(en.vx) : (characterX < en.x ? 1 : -1);
         en.vx = dir * 16;
         en.stunTimer = 0;
-        score += 100;
         playSFX("kick");
         floatingTexts.push({ text: "2X SHELL SPEED!", x: en.x - 45, y: en.y - 25, vy: -1.4, life: 50 });
       } else if (powerLevel === 3 && powerType === "cactus" && isCrouching) {
@@ -514,6 +568,7 @@ function updateAndDrawItems(playerW, playerH) {
 
       if (it.type === "star") {
         starTimer = 8000;
+        starKillCombo = 0;
         playSFX("powerup");
         floatingTexts.push({ text: "STAR POWER!", x: characterX - 45, y: characterY - 55, vy: -1.5, life: 70 });
         triggerFirstTimeItemGuide("star");
