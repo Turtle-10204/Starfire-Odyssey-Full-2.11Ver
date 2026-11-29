@@ -64,6 +64,15 @@ function playSFX(name) {
   } else if (name === "coin") {
     playTone(987.77, 'square', 0.07, 0.13);
     setTimeout(() => playTone(1318.51, 'square', 0.22, 0.13), 65);
+  } else if (name === "starCoin") {
+    // 星星大金幣：清脆四連琶音 + 高八度泛音
+    let notes = [987.77, 1318.51, 1661.22, 1975.53];
+    notes.forEach((f, idx) => {
+      setTimeout(() => {
+        playTone(f, 'triangle', 0.22, 0.15);
+        playTone(f * 2, 'sine', 0.26, 0.08);
+      }, idx * 55);
+    });
   } else if (name === "powerup") {
     let notes = [330, 392, 659, 523, 587, 784];
     notes.forEach((f, idx) => setTimeout(() => playTone(f, 'square', 0.08, 0.13), idx * 55));
