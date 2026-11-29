@@ -2,6 +2,44 @@
 // level_tiles.js — 地形：碰撞、磚塊/問號磚、水管、旗桿、移動平台、地圖繪製。
 // =====================================================================
 
+// 假牆透視圓形遮罩的當前平滑半徑（px）
+let secretWallRevealRadius = 0;
+// 假牆第一層專用離屏緩衝圖層（使用 destination-out 橡皮擦模式，徹底杜絕路徑方向反轉）
+let secretWallBuffer = null;
+
+// 動態快取洞窟專用藍色磚塊貼圖（與地底藍色地板同色系，不殘留紅磚底色）
+function getCaveBrickTexture() {
+  if (textures["BRICK_CAVE"]) return textures["BRICK_CAVE"];
+  let g = createGraphics(TILE_SIZE, TILE_SIZE);
+  g.noStroke();
+
+  // 深藍磚縫底色
+  g.fill("#0B192C");
+  g.rect(0, 0, TILE_SIZE, TILE_SIZE);
+
+  let half = TILE_SIZE / 2;
+  // 上半排兩塊藍磚
+  g.fill("#1D4ED8"); // 主體鈷藍色（對齊地板深藍）
+  g.rect(1, 1, half - 2, half - 2, 2);
+  g.rect(half + 1, 1, half - 2, half - 2, 2);
+
+  // 下半排交錯藍磚
+  g.rect(1, half + 1, half / 2 - 1, half - 2, 2);
+  g.rect(half / 2 + 1, half + 1, half - 2, half - 2, 2);
+  g.rect(half * 1.5 + 1, half + 1, half / 2 - 2, half - 2, 2);
+
+  // 上緣高光（對齊地板上緣的亮藍色）
+  g.fill("#3B82F6");
+  g.rect(1, 1, half - 2, 3, 1);
+  g.rect(half + 1, 1, half - 2, 3, 1);
+  g.rect(1, half + 1, half / 2 - 1, 3, 1);
+  g.rect(half / 2 + 1, half + 1, half - 2, 3, 1);
+  g.rect(half * 1.5 + 1, half + 1, half / 2 - 2, 3, 1);
+
+  textures["BRICK_CAVE"] = g;
+  return g;
+}
+
 function addBumpTile(r, c) {
   bumpingTiles.push({ r: r, c: c, offsetY: -10 });
 }
@@ -179,7 +217,8 @@ function updateAndDrawBrickParticles() {
     p.vy += 0.5;
     p.life--;
 
-    fill((currentLevel === 2 && !is1_2Intro) ? "#3b6e8c" : (currentLevel === 4 ? "#6c757d" : "#A33B20"));
+    let isCaveBrick = (currentLevel === 2 && !is1_2Intro) || (currentWorld === 2 && (currentLevel === 3 || currentLevel === 4 || currentLevel === 5));
+    fill(isCaveBrick ? "#2563EB" : (currentLevel === 4 ? "#6c757d" : "#A33B20"));
     rect(p.x - 6, p.y - 6, 12, 12);
 
     if (p.life <= 0) {
@@ -196,7 +235,6 @@ function checkFlagpole(cx, cy, cw, ch) {
     for (let c = pCol - 1; c <= pCol + 1; c++) {
       if (r >= 0 && r < levelMap.length && c >= 0 && c < levelMap[0].length) {
         if (levelMap[r][c] === 'R') {
-          // 把這根存檔旗標記為已啟動（改成 'r' 小寫）
           for (let fr = 0; fr < levelMap.length; fr++) {
             if (levelMap[fr][c] === 'R') levelMap[fr][c] = 'r';
           }
@@ -231,7 +269,6 @@ function checkFlagpole(cx, cy, cw, ch) {
             isOneUp: true
           });
 
-          // 首次吃到中繼旗會有紅蘑菇變大效果（若目前是 1 階小隻就升級為 2 階大隻）
           if (powerLevel === 1) {
             transformFromBig = false;
             transformToBig = true;
@@ -306,22 +343,28 @@ function checkFlagpole(cx, cy, cw, ch) {
     gameState = "FLAG_SLIDE";
     playSFX("clear");
 
+    // 改用相對於旗桿頂端 (topFlagRow) 的格數差計算評分，
+    // 無論地圖增加多少列（15 列或 25+ 列），抓到旗桿最頂端都能穩定拿到 10000 分 + 1UP！
     let grabRow = floor(cy / TILE_SIZE);
+    let poleSpanRows = max(1, bottomFlagRow - topFlagRow);
+    let relRow = grabRow - topFlagRow;
+    let normalizedRel = (relRow / poleSpanRows) * 8; // 標準化到 8 格高旗桿刻度
+
     let earnedPoints = 200;
-    if (grabRow <= 3) {
-      earnedPoints = 10000; 
+    if (relRow <= 0 || normalizedRel <= 0.35) {
+      earnedPoints = 10000;
       triggerOneUp(flagX + 25, cy - 30);
-    } else if (grabRow === 4) {
+    } else if (normalizedRel <= 1.35) {
       earnedPoints = 8000;
-    } else if (grabRow === 5) {
+    } else if (normalizedRel <= 2.35) {
       earnedPoints = 4000;
-    } else if (grabRow === 6) {
+    } else if (normalizedRel <= 3.35) {
       earnedPoints = 2000;
-    } else if (grabRow === 7) {
+    } else if (normalizedRel <= 4.35) {
       earnedPoints = 1000;
-    } else if (grabRow === 8) {
+    } else if (normalizedRel <= 5.35) {
       earnedPoints = 800;
-    } else if (grabRow === 9 || grabRow === 10) {
+    } else if (normalizedRel <= 6.85) {
       earnedPoints = 400;
     } else {
       earnedPoints = 200;
@@ -399,6 +442,18 @@ function drawPipesOnly() {
     }
   }
   pop();
+}
+
+// 繪製「無頂部草皮」的純泥土／地下岩石方塊（從貼圖 50% 以下裁取，完全避開草皮鋸齒尖端的綠色像素）
+function drawDirtTileWithoutGrass(tex, drawX, drawY, targetGfx = null) {
+  if (!tex) return;
+  let srcY = Math.ceil(tex.height * 0.5);
+  let srcH = Math.max(1, tex.height - srcY);
+  if (targetGfx) {
+    targetGfx.image(tex, drawX, drawY, TILE_SIZE, TILE_SIZE, 0, srcY, tex.width, srcH);
+  } else {
+    image(tex, drawX, drawY, TILE_SIZE, TILE_SIZE, 0, srcY, tex.width, srcH);
+  }
 }
 
 function drawMap(viewWorldW = width) {
@@ -493,9 +548,22 @@ function drawMap(viewWorldW = width) {
           if (currentLevel === 4) tex = textures["G_CASTLE"];
           else if (currentLevel === 3) tex = textures["G_SKY"];
           else if (isUnderground) tex = textures["G_UNDER"];
-          image(tex, tileX, tileY);
+
+          // 只有最頂層露出天空空間的 'G' 才畫草皮；
+          // 正上方若為第二層實心方塊，或正上方為第一層假牆 'X'（代表埋在地底），一律改畫純泥土避免草皮漏餡
+          let aboveTile = (row > 0 && levelMap[row - 1]) ? levelMap[row - 1][col] : ' ';
+          let aboveSecret = (row > 0 && typeof secretWallMap !== "undefined" && Array.isArray(secretWallMap) && secretWallMap[row - 1])
+            ? secretWallMap[row - 1][col]
+            : ' ';
+          let hasCoverAbove = isSolidTileForSecretEdge(aboveTile) || aboveSecret === 'X';
+          if (hasCoverAbove && currentLevel !== 4) {
+            drawDirtTileWithoutGrass(tex, tileX, tileY);
+          } else {
+            image(tex, tileX, tileY);
+          }
         } else if (tile === 'B') {
-          image(textures["BRICK"], tileX, tileY);
+          let isCaveTheme = isUnderground || (currentWorld === 2 && (currentLevel === 3 || currentLevel === 4 || currentLevel === 5));
+          image(isCaveTheme ? getCaveBrickTexture() : textures["BRICK"], tileX, tileY);
         } else if (tile === '?' || tile === 'M' || tile === '*' || tile === 't') {
           image(textures["QBOX"], tileX, tileY);
           if (floor(frameCount / 15) % 2 === 0) {
@@ -613,7 +681,6 @@ function drawMap(viewWorldW = width) {
                               col >= 2 && levelMap[row][col - 2] === 'C' &&
                               col + 2 < levelMap[0].length && levelMap[row][col + 2] === 'C');
 
-          // 第一世界強制維持原本紅磚城堡，絕不套用第二世界砂岩或秘室深板岩貼圖
           let isW2 = (currentWorld === 2);
           let isSecretCastle = (isW2 && typeof is2_1SubSecret !== "undefined" && is2_1SubSecret);
 
@@ -755,6 +822,360 @@ function drawMap(viewWorldW = width) {
   pop();
 }
 
+// 取得前景假牆磚 ('X') 對應的關卡偽裝貼圖
+function getSecretWallBaseTexture() {
+  if (currentWorld === 2) return null;
+  let isUnderground = (currentLevel === 2 && !is1_2Intro);
+  if (currentLevel === 4) return textures["G_CASTLE"];
+  if (currentLevel === 3) return textures["G_SKY"];
+  if (isUnderground) return textures["G_UNDER"];
+  return textures["G_DAY"];
+}
+
+// 同步第三層（密室背景內牆圖層 secretBgMap）：
+// 凡第一層 secretWallMap 放置了 'X'，就自動在第三層對應座標生成無碰撞背景內牆 'W'
+function syncSecretBgMap() {
+  if (typeof secretWallMap === "undefined" || !Array.isArray(secretWallMap) || secretWallMap.length === 0) {
+    secretBgMap = [];
+    return;
+  }
+  let numRows = secretWallMap.length;
+  if (!Array.isArray(secretBgMap) || secretBgMap.length !== numRows) {
+    secretBgMap = new Array(numRows);
+  }
+  for (let r = 0; r < numRows; r++) {
+    let rowStr = secretWallMap[r] || "";
+    let bgRow = "";
+    for (let c = 0; c < rowStr.length; c++) {
+      bgRow += (rowStr[c] === 'X') ? 'W' : ' ';
+    }
+    secretBgMap[r] = bgRow;
+  }
+}
+
+// 繪製第三層：密室背景內牆層（純無草皮的深色土壁／石壁材質，墊在玩家與互動方塊後方，無任何碰撞）
+function drawSecretBgLayer(viewWorldW = width) {
+  syncSecretBgMap();
+  if (!Array.isArray(secretBgMap) || secretBgMap.length === 0) return;
+
+  let numRows = secretBgMap.length;
+  let numCols = secretBgMap[0] ? secretBgMap[0].length : 0;
+  let startC = max(0, floor(cameraX / TILE_SIZE) - 2);
+  let endC = min(numCols - 1, ceil((cameraX + viewWorldW) / TILE_SIZE) + 2);
+  if (endC < startC) return;
+
+  const hasBgAt = (rr, cc) => {
+    return rr >= 0 && rr < numRows &&
+           secretBgMap[rr] && cc >= 0 && cc < secretBgMap[rr].length &&
+           secretBgMap[rr][cc] !== ' ';
+  };
+
+  let isUnderground = (currentLevel === 2 && !is1_2Intro);
+  let baseColor = "#6B381B";
+  let pebbleColor = "#4A240E";
+  if (currentWorld === 2) {
+    baseColor = "#7F4F24";
+    pebbleColor = "#582F0E";
+  } else if (currentLevel === 4) {
+    baseColor = "#2B2D42";
+    pebbleColor = "#1A1B26";
+  } else if (isUnderground) {
+    baseColor = "#1B3A4B";
+    pebbleColor = "#0B2545";
+  }
+
+  push();
+  noStroke();
+
+  for (let r = 0; r < numRows; r++) {
+    for (let c = startC; c <= endC; c++) {
+      if (!hasBgAt(r, c)) continue;
+
+      let tileX = c * TILE_SIZE;
+      let tileY = r * TILE_SIZE;
+
+      // 純內壁底色（完全不畫草皮）
+      fill(baseColor);
+      rect(tileX, tileY, TILE_SIZE, TILE_SIZE);
+
+      // 內壁碎石／磚塊細節紋理
+      fill(pebbleColor);
+      rect(tileX + 6, tileY + 8, 10, 6, 2);
+      rect(tileX + 24, tileY + 22, 10, 6, 2);
+      rect(tileX + 10, tileY + 28, 8, 5, 2);
+
+      // 密室背牆外圍邊界內陰影，增加立體深度
+      fill(0, 0, 0, 95);
+      if (!hasBgAt(r - 1, c)) rect(tileX, tileY, TILE_SIZE, 6);
+      if (!hasBgAt(r + 1, c)) rect(tileX, tileY + TILE_SIZE - 4, TILE_SIZE, 4);
+      if (!hasBgAt(r, c - 1)) rect(tileX, tileY, 5, TILE_SIZE);
+      if (!hasBgAt(r, c + 1)) rect(tileX + TILE_SIZE - 5, tileY, 5, TILE_SIZE);
+    }
+  }
+
+  pop();
+}
+
+// 判斷底層地形方塊是否屬於「實心方塊」
+function isSolidTileForSecretEdge(tile) {
+  if (!tile || tile === ' ' || tile === 'X') return false;
+  return (
+    tile !== 'I' &&
+    tile !== 'A' &&
+    tile !== 'L' &&
+    tile !== 'F' &&
+    tile !== '|' &&
+    tile !== 'C' &&
+    tile !== 'O' &&
+    tile !== 'Q' &&
+    tile !== 'V' &&
+    tile !== 'K' &&
+    tile !== 'R' &&
+    tile !== 'r' &&
+    !(currentWorld === 2 && tile === 'H')
+  );
+}
+
+// 繪製第一層（最前景可穿越假牆圖層 'X'）：
+// 1. 只有最頂層且正上方沒有方塊/'X'的格子才畫草皮；其餘全部裁取純泥土（0 綠色像素殘留）
+// 2. 暴露在空氣中的連續 'X' 外緣，以 destination-out 橡皮擦挖出「覆蓋整段外緣的向內大半弧缺口（凹入半格）」
+// 3. 玩家走進 'X' 時，擦除擴散圓形透視窗，並對透視窗內的人物與空間套上一層暗色環境遮罩，融入密室光影
+// 4. 完整支援垂直攝影機 cameraY（多列地底／高空地圖不裁切、不錯位）
+function drawSecretWallLayer(viewWorldW = width, viewWorldH = height) {
+  if (typeof secretWallMap === "undefined" || !Array.isArray(secretWallMap) || secretWallMap.length === 0) {
+    secretWallRevealRadius = 0;
+    return;
+  }
+
+  let camY = (typeof cameraY === "number") ? cameraY : 0;
+  let numRows = secretWallMap.length;
+  let numCols = secretWallMap[0] ? secretWallMap[0].length : 0;
+  let startC = max(0, floor(cameraX / TILE_SIZE) - 2);
+  let endC = min(numCols - 1, ceil((cameraX + viewWorldW) / TILE_SIZE) + 2);
+  if (endC < startC) return;
+
+  const isSecretAt = (rr, cc) => {
+    return rr >= 0 && rr < numRows &&
+           secretWallMap[rr] && cc >= 0 && cc < secretWallMap[rr].length &&
+           secretWallMap[rr][cc] === 'X';
+  };
+
+  const isBlockedOrConnectedAt = (rr, cc) => {
+    if (rr < 0 || rr >= numRows || cc < 0 || cc >= numCols) return true;
+    if (isSecretAt(rr, cc)) return true;
+    let baseTile = (levelMap[rr] && levelMap[rr][cc]) ? levelMap[rr][cc] : ' ';
+    return isSolidTileForSecretEdge(baseTile);
+  };
+
+  let visibleTiles = [];
+  for (let r = 0; r < numRows; r++) {
+    for (let c = startC; c <= endC; c++) {
+      if (isSecretAt(r, c)) {
+        visibleTiles.push({ r: r, c: c });
+      }
+    }
+  }
+  if (visibleTiles.length === 0) {
+    secretWallRevealRadius = 0;
+    return;
+  }
+
+  // 檢查玩家是否進入 'X' 區域
+  let isPlayerInsideSecretWall = false;
+  if (
+    typeof characterX === "number" &&
+    typeof characterY === "number" &&
+    !hideCharacter &&
+    gameState !== "DEVICE_SELECT" &&
+    gameState !== "WORLD_MAP"
+  ) {
+    let isBig = (typeof powerLevel !== "undefined" && powerLevel >= 2);
+    let hbW = isBig ? BIG_HITBOX_W : BASE_HITBOX_W;
+    let hbH = (typeof prevHitboxH === "number" && prevHitboxH > 0) ? prevHitboxH : (isBig ? BIG_HITBOX_H : BASE_HITBOX_H);
+    let pStartCol = floor((characterX - hbW / 2 + 2) / TILE_SIZE);
+    let pEndCol   = floor((characterX + hbW / 2 - 2) / TILE_SIZE);
+    let pStartRow = floor((characterY - hbH / 2 + 2) / TILE_SIZE);
+    let pEndRow   = floor((characterY + hbH / 2 - 2) / TILE_SIZE);
+
+    for (let pr = pStartRow; pr <= pEndRow; pr++) {
+      for (let pc = pStartCol; pc <= pEndCol; pc++) {
+        if (isSecretAt(pr, pc)) {
+          isPlayerInsideSecretWall = true;
+          break;
+        }
+      }
+      if (isPlayerInsideSecretWall) break;
+    }
+  }
+
+  // 平滑動畫過渡：進入時從 0 向外擴散到 6 格；離開時平滑收合回 0
+  let maxRevealRadius = 6 * TILE_SIZE;
+  let targetRadius = isPlayerInsideSecretWall ? maxRevealRadius : 0;
+  let easing = isPlayerInsideSecretWall ? 0.16 : 0.22;
+  secretWallRevealRadius = lerp(secretWallRevealRadius, targetRadius, easing);
+  if (abs(secretWallRevealRadius - targetRadius) < 0.8) {
+    secretWallRevealRadius = targetRadius;
+  }
+
+  // 初始化或調整離屏緩衝大小（覆蓋當前畫面可視世界寬高）
+  let bufW = max(1, ceil(viewWorldW));
+  let bufH = max(1, ceil(viewWorldH));
+  if (!secretWallBuffer || secretWallBuffer.width !== bufW || secretWallBuffer.height !== bufH) {
+    secretWallBuffer = createGraphics(bufW, bufH);
+  }
+
+  secretWallBuffer.clear();
+  secretWallBuffer.push();
+  secretWallBuffer.imageMode(CORNER);
+
+  let baseTex = getSecretWallBaseTexture();
+
+  // 步驟 1：將可見的 'X' 方塊貼圖完整畫到離屏緩衝（扣除 cameraX, camY 對齊可視視窗）
+  // 只有最頂層且上方無任何實心方塊或 'X' 的格子才顯示草皮；其餘一律畫純泥土（0 綠色像素）
+  for (let t of visibleTiles) {
+    let drawX = t.c * TILE_SIZE - cameraX;
+    let drawY = t.r * TILE_SIZE - camY;
+    let hasCoverAbove = isBlockedOrConnectedAt(t.r - 1, t.c);
+
+    if (currentWorld === 2) {
+      secretWallBuffer.stroke("#9C6644");
+      secretWallBuffer.strokeWeight(2);
+      secretWallBuffer.fill("#E6CCB2");
+      secretWallBuffer.rect(drawX, drawY, TILE_SIZE, TILE_SIZE, 3);
+      secretWallBuffer.noStroke();
+      secretWallBuffer.fill("#B08968");
+      secretWallBuffer.rect(drawX + 6, drawY + 6, 10, 6, 2);
+    } else if (baseTex) {
+      if (hasCoverAbove && currentLevel !== 4) {
+        drawDirtTileWithoutGrass(baseTex, drawX, drawY, secretWallBuffer);
+      } else {
+        secretWallBuffer.image(baseTex, drawX, drawY);
+      }
+    } else {
+      secretWallBuffer.noStroke();
+      secretWallBuffer.fill("#7F5539");
+      secretWallBuffer.rect(drawX, drawY, TILE_SIZE, TILE_SIZE);
+    }
+  }
+
+  // 步驟 2：切換為 destination-out 橡皮擦模式，挖出「覆蓋整段連續暴露外緣的向內大半弧缺口」
+  let bufCtx = secretWallBuffer.drawingContext;
+  bufCtx.save();
+  bufCtx.globalCompositeOperation = "destination-out";
+  secretWallBuffer.noStroke();
+  secretWallBuffer.fill(0, 0, 0, 255);
+
+  let notchDepth = TILE_SIZE * 0.45; // 向內凹入約半個方塊深度
+
+  // 橫向連續暴露外緣（上緣／下緣）：弧線寬度撐滿整段連續格子
+  for (let r = 0; r < numRows; r++) {
+    let c = startC;
+    while (c <= endC) {
+      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r - 1, c)) {
+        let runStart = c;
+        while (c + 1 <= endC && isSecretAt(r, c + 1) && !isBlockedOrConnectedAt(r - 1, c + 1)) c++;
+        let span = c - runStart + 1;
+        secretWallBuffer.ellipse(
+          ((runStart + c + 1) / 2) * TILE_SIZE - cameraX,
+          r * TILE_SIZE - camY,
+          span * TILE_SIZE,
+          notchDepth * 2
+        );
+      }
+      c++;
+    }
+
+    c = startC;
+    while (c <= endC) {
+      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r + 1, c)) {
+        let runStart = c;
+        while (c + 1 <= endC && isSecretAt(r, c + 1) && !isBlockedOrConnectedAt(r + 1, c + 1)) c++;
+        let span = c - runStart + 1;
+        secretWallBuffer.ellipse(
+          ((runStart + c + 1) / 2) * TILE_SIZE - cameraX,
+          (r + 1) * TILE_SIZE - camY,
+          span * TILE_SIZE,
+          notchDepth * 2
+        );
+      }
+      c++;
+    }
+  }
+
+  // 縱向連續暴露外緣（左緣／右緣）：弧線高度撐滿整段連續格子（如 2 格高就從頂端弧到底端）
+  for (let c = startC; c <= endC; c++) {
+    let r = 0;
+    while (r < numRows) {
+      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r, c - 1)) {
+        let runStart = r;
+        while (r + 1 < numRows && isSecretAt(r + 1, c) && !isBlockedOrConnectedAt(r + 1, c - 1)) r++;
+        let span = r - runStart + 1;
+        secretWallBuffer.ellipse(
+          c * TILE_SIZE - cameraX,
+          ((runStart + r + 1) / 2) * TILE_SIZE - camY,
+          notchDepth * 2,
+          span * TILE_SIZE
+        );
+      }
+      r++;
+    }
+
+    r = 0;
+    while (r < numRows) {
+      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r, c + 1)) {
+        let runStart = r;
+        while (r + 1 < numRows && isSecretAt(r + 1, c) && !isBlockedOrConnectedAt(r + 1, c + 1)) r++;
+        let span = r - runStart + 1;
+        secretWallBuffer.ellipse(
+          (c + 1) * TILE_SIZE - cameraX,
+          ((runStart + r + 1) / 2) * TILE_SIZE - camY,
+          notchDepth * 2,
+          span * TILE_SIZE
+        );
+      }
+      r++;
+    }
+  }
+
+  // 步驟 3：若玩家在假牆內，用橡皮擦擦除擴散圓形透視窗範圍內的假牆
+  if (secretWallRevealRadius > 0.5) {
+    secretWallBuffer.ellipse(
+      characterX - cameraX,
+      characterY - camY,
+      secretWallRevealRadius * 2,
+      secretWallRevealRadius * 2
+    );
+  }
+
+  bufCtx.restore();
+  secretWallBuffer.pop();
+
+  // 步驟 4：將擦除完成的離屏緩衝貼回主畫布對應的 (cameraX, camY) 位置
+  push();
+  imageMode(CORNER);
+  image(secretWallBuffer, cameraX, camY);
+
+  // 步驟 5：玩家進入 'X' 區域時，在透視窗與 'X' 重疊範圍內套上一層暗色環境遮罩，
+  // 讓身處密室中的人物與物件自然融入暗色背景牆光影，不會亮得像貼紙
+  if (secretWallRevealRadius > 0.5) {
+    let shadowAlpha = map(secretWallRevealRadius, 0, maxRevealRadius, 0, 92, true);
+    let ctx = drawingContext;
+    ctx.save();
+    ctx.beginPath();
+    for (let t of visibleTiles) {
+      ctx.rect(t.c * TILE_SIZE, t.r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+    }
+    ctx.clip();
+
+    noStroke();
+    fill(10, 12, 22, shadowAlpha);
+    ellipse(characterX, characterY, secretWallRevealRadius * 2, secretWallRevealRadius * 2);
+    ctx.restore();
+  }
+
+  pop();
+}
+
 function checkCollision(cx, cy, cw, ch) {
   let left = cx - cw / 2;
   let right = cx + cw / 2;
@@ -770,11 +1191,252 @@ function checkCollision(cx, cy, cw, ch) {
     for (let c = startCol; c <= endCol; c++) {
       if (r >= 0 && r < levelMap.length && c >= 0 && c < levelMap[0].length) {
         let tile = levelMap[r][c];
-        if (tile !== ' ' && tile !== 'I' && tile !== 'A' && tile !== 'L' && tile !== 'F' && tile !== '|' && tile !== 'C' && tile !== 'O'  && tile !== 'Q' && tile !== 'V' && tile !== 'K' && tile !== 'R' && tile !== 'r' && !(currentWorld === 2 && tile === 'H')) { 
+        if (tile !== ' ' && tile !== 'X' && tile !== 'Z' && tile !== 'I' && tile !== 'A' && tile !== 'L' && tile !== 'F' && tile !== '|' && tile !== 'C' && tile !== 'O'  && tile !== 'Q' && tile !== 'V' && tile !== 'K' && tile !== 'R' && tile !== 'r' && !(currentWorld === 2 && tile === 'H')) {
           return true; 
         }
       }
     }
   }
   return false;
+}
+// =====================================================================
+// 星星大金幣系統（2x2 佔用格，地圖字元 'Z' 為左上角基準格）
+// =====================================================================
+if (typeof collectedStarCoins === "undefined") window.collectedStarCoins = {};
+if (typeof levelStarCoins === "undefined") window.levelStarCoins = [];
+let _lastScannedLevelMapRef = null;
+let _lastScannedStageKey = "";
+
+function getCurrentStarCoinStageKey() {
+  let w = (typeof currentWorld !== "undefined") ? currentWorld : 1;
+  let l = (typeof currentLevel !== "undefined") ? currentLevel : 1;
+  let sub = (typeof is2_1SubSecret !== "undefined" && is2_1SubSecret) ? "-sub" : "";
+  return `${w}-${l}${sub}`;
+}
+
+// 自動偵測 levelMap 載入或切換，掃描所有 'Z' 並按由左到右順序建立實體
+function syncStarCoinsFromLevelMap() {
+  if (typeof levelMap === "undefined" || !Array.isArray(levelMap) || levelMap.length === 0) return;
+  let stageKey = getCurrentStarCoinStageKey();
+  if (_lastScannedLevelMapRef === levelMap && _lastScannedStageKey === stageKey) return;
+
+  _lastScannedLevelMapRef = levelMap;
+  _lastScannedStageKey = stageKey;
+  levelStarCoins = [];
+
+  for (let r = 0; r < levelMap.length; r++) {
+    let rowStr = levelMap[r];
+    if (!rowStr) continue;
+    for (let c = 0; c < rowStr.length; c++) {
+      if (rowStr[c] === 'Z') {
+        levelStarCoins.push({
+          x: c * TILE_SIZE,
+          y: r * TILE_SIZE,
+          w: TILE_SIZE * 2,
+          h: TILE_SIZE * 2,
+          col: c,
+          row: r,
+          index: 0,
+          collectedThisRun: false,
+          wasPreviouslyCollected: false,
+          collectTimer: 0,
+          spinPhase: c * 0.4,
+          particles: []
+        });
+      }
+    }
+  }
+
+  // 由左到右排序編號
+  levelStarCoins.sort((a, b) => a.col - b.col || a.row - b.row);
+
+  if (!Array.isArray(collectedStarCoins[stageKey])) {
+    collectedStarCoins[stageKey] = new Array(levelStarCoins.length).fill(false);
+  } else {
+    while (collectedStarCoins[stageKey].length < levelStarCoins.length) {
+      collectedStarCoins[stageKey].push(false);
+    }
+  }
+
+  levelStarCoins.forEach((sc, idx) => {
+    sc.index = idx;
+    sc.wasPreviouslyCollected = Boolean(collectedStarCoins[stageKey][idx]);
+  });
+}
+
+function drawFivePointStar(cx, cy, outerR, innerR) {
+  beginShape();
+  for (let i = 0; i < 10; i++) {
+    let angle = -HALF_PI + (i * PI) / 5;
+    let rad = (i % 2 === 0) ? outerR : innerR;
+    vertex(cx + cos(angle) * rad, cy + sin(angle) * rad);
+  }
+  endShape(CLOSE);
+}
+
+// 共用繪圖：同時支援關卡內 80x80 大金幣 與 HUD 右上角縮小版圖標
+function drawStarCoinGraphic(cx, cy, radius, spinScaleX, isBlueMode) {
+  push();
+  translate(cx, cy);
+  scale(max(0.14, abs(spinScaleX)), 1);
+
+  let rimDark   = isBlueMode ? color(29, 78, 216)   : color(180, 110, 10);
+  let rimLight  = isBlueMode ? color(96, 165, 250)  : color(255, 225, 90);
+  let faceOuter = isBlueMode ? color(37, 99, 235)   : color(245, 175, 25);
+  let faceInner = isBlueMode ? color(147, 197, 253) : color(255, 238, 120);
+  let starFill  = isBlueMode ? color(239, 246, 255) : color(255, 252, 210);
+  let starEdge  = isBlueMode ? color(30, 64, 175)   : color(195, 125, 15);
+
+  // 外層立體厚邊
+  noStroke();
+  fill(rimDark);
+  ellipse(0, 2, radius * 2, radius * 2);
+  fill(faceOuter);
+  ellipse(0, 0, radius * 1.94, radius * 1.94);
+
+  // 外圈高光環
+  noFill();
+  stroke(rimLight);
+  strokeWeight(max(1.2, radius * 0.08));
+  ellipse(0, 0, radius * 1.72, radius * 1.72);
+
+  // 內層凹陷圓盤（兩層結構）
+  fill(faceInner);
+  stroke(rimDark);
+  strokeWeight(max(1, radius * 0.05));
+  ellipse(0, 0, radius * 1.38, radius * 1.38);
+
+  // 中央五角星浮雕
+  fill(starFill);
+  stroke(starEdge);
+  strokeWeight(max(0.8, radius * 0.04));
+  drawFivePointStar(0, 0, radius * 0.48, radius * 0.21);
+
+  pop();
+}
+
+function updateAndDrawStarCoins() {
+  syncStarCoinsFromLevelMap();
+  if (levelStarCoins.length === 0) return;
+
+  let stageKey = getCurrentStarCoinStageKey();
+  let dt = 1 / 60;
+
+  // 取得玩家碰撞箱（完全對齊你原本 drawSecretWallLayer 的寫法）
+  let canCheckPlayer = (
+    typeof characterX === "number" &&
+    typeof characterY === "number" &&
+    !hideCharacter &&
+    gameState === "PLAYING"
+  );
+  let isBig = (typeof powerLevel !== "undefined" && powerLevel >= 2);
+  let hbW = isBig ? BIG_HITBOX_W : BASE_HITBOX_W;
+  let hbH = (typeof prevHitboxH === "number" && prevHitboxH > 0) ? prevHitboxH : (isBig ? BIG_HITBOX_H : BASE_HITBOX_H);
+  let pLeft = characterX - hbW / 2;
+  let pRight = characterX + hbW / 2;
+  let pTop = characterY - hbH / 2;
+  let pBottom = characterY + hbH / 2;
+
+  for (let i = 0; i < levelStarCoins.length; i++) {
+    let sc = levelStarCoins[i];
+
+    // 1. 玩家觸碰偵測
+    if (!sc.collectedThisRun && canCheckPlayer) {
+      let overlap =
+        pRight > sc.x + 4 &&
+        pLeft < sc.x + sc.w - 4 &&
+        pBottom > sc.y + 4 &&
+        pTop < sc.y + sc.h - 4;
+
+      if (overlap) {
+        sc.collectedThisRun = true;
+        sc.collectTimer = 0.25; // 0.25 秒高速旋轉飛升演出
+
+        playSFX("starCoin");
+        score += 4000;
+        floatingTexts.push({
+          text: "+4000",
+          x: sc.x + sc.w / 2 - 24,
+          y: sc.y,
+          vy: -1.6,
+          life: 75,
+          isOneUp: true
+        });
+
+        // 噴出約 12 顆稀疏的閃爍星星粒子
+        let cx = sc.x + sc.w / 2;
+        let cy = sc.y + sc.h / 2;
+        for (let p = 0; p < 12; p++) {
+          let ang = (TWO_PI / 12) * p + random(-0.22, 0.22);
+          let spd = random(1.8, 4.2);
+          sc.particles.push({
+            x: cx + cos(ang) * random(6, 18),
+            y: cy + sin(ang) * random(6, 18),
+            vx: cos(ang) * spd,
+            vy: sin(ang) * spd - 0.7,
+            size: random(3.5, 6.5),
+            life: random(0.28, 0.45),
+            maxLife: 0.45
+          });
+        }
+      }
+    }
+
+    // 2. 更新並繪製粒子特效
+    for (let p = sc.particles.length - 1; p >= 0; p--) {
+      let pt = sc.particles[p];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.vy += 0.08;
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        sc.particles.splice(p, 1);
+      } else {
+        push();
+        noStroke();
+        let alpha = map(pt.life, 0, pt.maxLife, 0, 255);
+        if (sc.wasPreviouslyCollected) {
+          fill(147, 197, 253, alpha);
+        } else {
+          fill(255, 232, 95, alpha);
+        }
+        drawFivePointStar(pt.x, pt.y, pt.size, pt.size * 0.42);
+        pop();
+      }
+    }
+
+    // 3. 繪製大金幣本體
+    if (!sc.collectedThisRun) {
+      sc.spinPhase += 0.045;
+      let bobY = sin(frameCount * 0.06 + sc.index) * 3.5;
+      let cx = sc.x + sc.w / 2;
+      let cy = sc.y + sc.h / 2 + bobY;
+      drawStarCoinGraphic(cx, cy, 34, cos(sc.spinPhase), sc.wasPreviouslyCollected);
+    } else if (sc.collectTimer > 0) {
+      sc.collectTimer = max(0, sc.collectTimer - dt);
+      let progress = 1 - sc.collectTimer / 0.25; // 0 -> 1
+      sc.spinPhase += 0.045 * 4; // 4 倍角速度快速旋轉
+      let liftY = -28 * sin(progress * HALF_PI); // 原地向上輕微飛起
+      let cx = sc.x + sc.w / 2;
+      let cy = sc.y + sc.h / 2 + liftY;
+
+      push();
+      drawingContext.globalAlpha = 1 - progress * 0.85;
+      drawStarCoinGraphic(cx, cy, 34 * (1 + progress * 0.12), cos(sc.spinPhase), sc.wasPreviouslyCollected);
+      pop();
+    }
+  }
+}
+// 過關進城堡時呼叫：正式把本局吃到的星星大金幣寫入永久紀錄
+function commitStageStarCoins() {
+  if (!Array.isArray(levelStarCoins) || levelStarCoins.length === 0) return;
+  let stageKey = getCurrentStarCoinStageKey();
+  if (!Array.isArray(collectedStarCoins[stageKey])) {
+    collectedStarCoins[stageKey] = new Array(levelStarCoins.length).fill(false);
+  }
+  for (let i = 0; i < levelStarCoins.length; i++) {
+    if (levelStarCoins[i].collectedThisRun) {
+      collectedStarCoins[stageKey][i] = true;
+    }
+  }
 }
