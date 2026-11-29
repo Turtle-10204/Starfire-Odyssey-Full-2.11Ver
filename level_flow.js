@@ -36,7 +36,7 @@ function getDefaultMapSpawnY() {
 function enterSubSecret(spawnX = null, spawnY = null, showEnterText = true) {
   is2_1SubSecret = true;
   let subData = buildWorld2SubSecretMap();
-  loadLevelMap(subData.mapStrings);
+  loadLevelMap(subData.mapStrings, subData.secretWallMap || subData.secretMapStrings || null);
 
   // 任務 0：清空主關卡殘留的移動平台（秘室刻意不設移動平台）
   movingPlatforms = [];
@@ -78,7 +78,9 @@ function enterSubSecret(spawnX = null, spawnY = null, showEnterText = true) {
   let viewWorldH = height / z;
   cameraX = max(0, characterX - viewWorldW / 3);
   if (typeof cameraY !== "undefined") {
-    cameraY = levelMap.length * TILE_SIZE - viewWorldH;
+    let mapPixelH = levelMap.length * TILE_SIZE;
+    let bottomCamY = mapPixelH - viewWorldH;
+    cameraY = constrain(characterY - viewWorldH * 0.65, min(0, bottomCamY), bottomCamY);
   }
 
   // 若是從秘室檢查點重生，將該欄的 'R' 還原為已啟動的 'r'
@@ -178,6 +180,9 @@ function startLevel(levelNum, resetRunStats, keepPowerup = false) {
   initialW2L4Spawns = null;
   window.isInMinerSupplyRoom = false;
 
+  let customSpawnCol = null;
+  let customSpawnRow = null;
+
   // 判斷本次死亡重生是否應留在 2-1 地下秘室（已進過秘室且未重置整輪遊戲）
   let wasIn2_1SubSecret = (!resetRunStats && currentWorld === 2 && levelNum === 1 && typeof is2_1SubSecret !== "undefined" && is2_1SubSecret);
   let useSubCheckpoint = (
@@ -208,6 +213,11 @@ function startLevel(levelNum, resetRunStats, keepPowerup = false) {
     let w2Data = buildWorld2Level(levelNum);
     levelTimer = w2Data.config.timeLimit;
 
+    if (w2Data.spawnCol !== undefined) customSpawnCol = w2Data.spawnCol;
+    else if (w2Data.config && w2Data.config.spawnCol !== undefined) customSpawnCol = w2Data.config.spawnCol;
+    if (w2Data.spawnRow !== undefined) customSpawnRow = w2Data.spawnRow;
+    else if (w2Data.config && w2Data.config.spawnRow !== undefined) customSpawnRow = w2Data.config.spawnRow;
+
     if (respawnInSubSecret) {
       let rx = useSubCheckpoint ? window.subSecretCheckpointState.x : null;
       let ry = useSubCheckpoint ? window.subSecretCheckpointState.y : null;
@@ -225,17 +235,18 @@ function startLevel(levelNum, resetRunStats, keepPowerup = false) {
         window.isInMinerSupplyRoom = true;
         saved2_4MainState = {
           mapStrings: w2Data.mapStrings,
+          secretWallMap: w2Data.secretWallMap || w2Data.secretMapStrings || null,
           enemySpawns: initialW2L4Spawns.enemySpawns.map(sp => ({ ...sp })),
           platformSpawns: initialW2L4Spawns.platformSpawns.map(pl => ({ ...pl }))
         };
         let roomData = buildWorld2MinerSupplyRoom();
-        loadLevelMap(roomData.mapStrings);
+        loadLevelMap(roomData.mapStrings, roomData.secretWallMap || roomData.secretMapStrings || null);
         movingPlatforms = [];
         minerLampPickup = { x: 12.5 * TILE_SIZE + 20, y: 12 * TILE_SIZE + 12, taken: false };
       } else {
         window.isInMinerSupplyRoom = false;
         minerLampPickup = null;
-        loadLevelMap(w2Data.mapStrings);
+        loadLevelMap(w2Data.mapStrings, w2Data.secretWallMap || w2Data.secretMapStrings || null);
         movingPlatforms = (w2Data.platformSpawns || []).map(pl => ({ ...pl }));
       }
 
@@ -290,14 +301,16 @@ function startLevel(levelNum, resetRunStats, keepPowerup = false) {
     is2_1SubSecret = false;
     if (levelNum === 1) {
       is1_2Intro = false;
-      loadLevelMap(MAP_1_1);
+      let sec1 = (typeof SECRET_1_1 !== "undefined") ? SECRET_1_1 : (typeof MAP_1_1_SECRET !== "undefined" ? MAP_1_1_SECRET : null);
+      loadLevelMap(MAP_1_1, sec1);
       spawnLevelEnemies(1);
     } else if (levelNum === 2) {
       is1_2Intro = true;
       loadLevelMap(MAP_1_2_INTRO);
     } else if (levelNum === 3) {
       is1_2Intro = false;
-      loadLevelMap(MAP_1_3);
+      let sec3 = (typeof SECRET_1_3 !== "undefined") ? SECRET_1_3 : (typeof MAP_1_3_SECRET !== "undefined" ? MAP_1_3_SECRET : null);
+      loadLevelMap(MAP_1_3, sec3);
       spawnLevelEnemies(3);
       let rowOffset = max(0, levelMap.length - 15);
       movingPlatforms = [
@@ -306,7 +319,8 @@ function startLevel(levelNum, resetRunStats, keepPowerup = false) {
       ];
     } else {
       is1_2Intro = false;
-      loadLevelMap(MAP_1_4);
+      let sec4 = (typeof SECRET_1_4 !== "undefined") ? SECRET_1_4 : (typeof MAP_1_4_SECRET !== "undefined" ? MAP_1_4_SECRET : null);
+      loadLevelMap(MAP_1_4, sec4);
       spawnLevelEnemies(4);
 
       movingPlatforms = [
@@ -346,8 +360,8 @@ function startLevel(levelNum, resetRunStats, keepPowerup = false) {
   isExitingCeilingPipe = false;
 
   if (!respawnInSubSecret) {
-    characterX = 100;
-    characterY = getDefaultMapSpawnY();
+    characterX = (customSpawnCol !== null) ? (customSpawnCol * TILE_SIZE + TILE_SIZE / 2) : 100;
+    characterY = (customSpawnRow !== null) ? (customSpawnRow * TILE_SIZE) : getDefaultMapSpawnY();
     if (currentWorld === 2 && levelNum === 4 && window.isInMinerSupplyRoom) {
       characterX = 2.5 * TILE_SIZE;
       characterY = 2.2 * TILE_SIZE;
@@ -365,11 +379,17 @@ function startLevel(levelNum, resetRunStats, keepPowerup = false) {
   }
   velocityY = 0;
 
-  // 進入關卡時初始化垂直攝影機位置，確保一開始就對準底部地板與主角
+  // 進入關卡時初始化垂直攝影機位置，對準玩家所在的垂直區域（若無自訂起點則對準底部主地面）
   if (typeof cameraY !== "undefined") {
     let z = (typeof getEffectiveViewZoom === "function") ? getEffectiveViewZoom() : 1;
     let viewWorldH = height / z;
-    cameraY = levelMap.length * TILE_SIZE - viewWorldH;
+    let mapPixelH = levelMap.length * TILE_SIZE;
+    let bottomCamY = mapPixelH - viewWorldH;
+    if (levelMap.length <= 15) {
+      cameraY = bottomCamY;
+    } else {
+      cameraY = constrain(characterY - viewWorldH * 0.68, min(0, bottomCamY), bottomCamY);
+    }
   }
 
   if (resetRunStats) {
