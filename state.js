@@ -221,6 +221,10 @@ let floatingTexts = [];
 
 let bumpingTiles = [];           
 
+// 前景可穿越假牆圖層（與 levelMap 維度一致，'X' 表示假牆覆蓋格）
+let secretWallMap = [];
+let secretBgMap = []; // 第三層：由 'X' 自動生成的無碰撞密室背景牆圖層
+
 // 1-3 / 1-4 移動浮空平台系統
 let movingPlatforms = [];
 
