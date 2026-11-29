@@ -238,6 +238,10 @@ function drawDeathAnimation() {
     }
   }
 
+  if (typeof drawSecretWallLayer === "function") {
+    drawSecretWallLayer(viewWorldW, viewWorldH);
+  }
+
   pop();
 
   // HUD 畫在聚光燈黑幕下方
@@ -570,7 +574,8 @@ function updatePlayerPhysicsAndInput(viewWorldW) {
     } else {
       if (millis() - stateTimer > 1500) {
         // 通關後清除本關所有檢查點（含秘室檢查點）
-        if (typeof resetAllCheckpoints === "function") resetAllCheckpoints();
+     if (typeof resetAllCheckpoints === "function") resetAllCheckpoints();
+     if (typeof commitStageStarCoins === "function") commitStageStarCoins();
 
         let curId = `${currentWorld}-${currentLevel}`;
         let node = mapNodesData[curId];
@@ -638,7 +643,7 @@ function updatePlayerPhysicsAndInput(viewWorldW) {
     if (millis() - stateTimer > 1050) {
       resetPipeTransitionState();
       is1_2Intro = false;
-      loadLevelMap(MAP_1_2);
+      loadLevelMap(MAP_1_2, typeof SECRET_1_2 !== "undefined" ? SECRET_1_2 : null);
       spawnLevelEnemies(2);
 
       let pipeCol = 2;
@@ -692,12 +697,15 @@ function updatePlayerPhysicsAndInput(viewWorldW) {
       }
       saved2_4MainState = {
         mapStrings: levelMap.map(r => r.join('')),
+        secretMapStrings: (typeof secretWallMap !== "undefined" && Array.isArray(secretWallMap))
+          ? secretWallMap.map(r => r.join(''))
+          : null,
         enemySpawns: spawnCopy.enemySpawns.map(sp => ({ ...sp })),
         platformSpawns: spawnCopy.platformSpawns.map(pl => ({ ...pl }))
       };
       window.isInMinerSupplyRoom = true;
       let roomData = buildWorld2MinerSupplyRoom();
-      loadLevelMap(roomData.mapStrings);
+      loadLevelMap(roomData.mapStrings, roomData.secretMapStrings || null);
       movingPlatforms = [];
       enemies = [];
       if (!hasMinerHeadlamp) {
@@ -736,11 +744,12 @@ function updatePlayerPhysicsAndInput(viewWorldW) {
         let fallbackData = buildWorld2Level(4);
         targetState = {
           mapStrings: fallbackData.mapStrings,
+          secretMapStrings: fallbackData.secretMapStrings || null,
           enemySpawns: initialW2L4Spawns ? initialW2L4Spawns.enemySpawns : (fallbackData.enemySpawns || []),
           platformSpawns: initialW2L4Spawns ? initialW2L4Spawns.platformSpawns : (fallbackData.platformSpawns || [])
         };
       }
-      loadLevelMap(targetState.mapStrings);
+      loadLevelMap(targetState.mapStrings, targetState.secretMapStrings || null);
       movingPlatforms = (targetState.platformSpawns || []).map(pl => ({ ...pl }));
       enemies = [];
       for (let sp of (targetState.enemySpawns || [])) {
@@ -1079,28 +1088,50 @@ function updatePlayerPhysicsAndInput(viewWorldW) {
 
 let cameraY = 0;
 
+let camLead = 0; // 平滑後的下墜預看量(像素)
+
 function updateCameraPosition(viewWorldW, viewWorldH) {
   let maxCameraX = max(0, levelMap[0].length * TILE_SIZE - viewWorldW);
   cameraX = constrain(characterX - viewWorldW / 3, 0, maxCameraX);
 
   let mapPixelH = levelMap.length * TILE_SIZE;
-  let bottomAlignedCamY = mapPixelH - viewWorldH; // 貼齊地板時的基準 cameraY
+  let bottomAlignedCamY = mapPixelH - viewWorldH;
 
-  // 判斷是否為有實心天花板的封閉室內／地下／秘室關卡
   let hasSolidCeilingMap = (typeof is2_1SubSecret !== "undefined" && is2_1SubSecret) ||
                            (currentWorld === 1 && currentLevel === 2 && !is1_2Intro) ||
                            (currentLevel === 4);
 
-  // 開闊關卡允許往負 Y 高空延伸視野（最高可往上多看 12 格 = 480px），封閉關卡鎖在 0
   let minCameraY = hasSolidCeilingMap ? min(0, bottomAlignedCamY) : min(-12 * TILE_SIZE, bottomAlignedCamY);
-  let maxCameraY = bottomAlignedCamY;
+  let maxCameraY = max(minCameraY, bottomAlignedCamY);
 
-  // 當主角跳高到畫面偏上方（螢幕 38% 處）時，攝影機平滑往上跟隨；落地時平滑回到地板基準線
-  let targetCamY = constrain(characterY - viewWorldH * 0.42, minCameraY, maxCameraY);
+  // ---- 參數 ----
+  const DEAD_TOP = 0.30, DEAD_BOTTOM = 0.60; // 角色保持在畫面 30%~60%
+  const FALL_START = 6;       // 下墜速度超過此值才開始預看
+  const LEAD_PER_SPEED = 14;  // 每多 1 的速度增加多少預看像素
+  const MAX_LEAD = 0.20;      // 預看上限(畫面高度比例)
+
+  let vy = (typeof velocityY !== "undefined") ? velocityY : 0;
+
+  // ---- 連續的預看量(沒有開關)----
+  let leadTarget = constrain((vy - FALL_START) * LEAD_PER_SPEED, 0, viewWorldH * MAX_LEAD);
+  camLead = lerp(camLead, leadTarget, leadTarget > camLead ? 0.08 : 0.04);
+
+  // ---- 死區:下墜越快,下緣越往上(角色在畫面中位置越高,看得到更多下方)----
+  let topEdge = viewWorldH * DEAD_TOP;
+  let bottomEdge = max(topEdge, viewWorldH * DEAD_BOTTOM - camLead);
+
+  // 相機必須落在「角色在 topEdge~bottomEdge 之間」的範圍內
+  let lo = characterY - bottomEdge;
+  let hi = characterY - topEdge;
+  let targetCamY = constrain(cameraY, lo, hi); // 在死區內 = cameraY,不動
+
+  targetCamY = constrain(targetCamY, minCameraY, maxCameraY);
+
   if (abs(cameraY - targetCamY) > 600) {
     cameraY = targetCamY;
+    camLead = 0;
   } else {
-    cameraY = lerp(cameraY, targetCamY, 0.14);
+    cameraY = lerp(cameraY, targetCamY, 0.3);
   }
 }
 
@@ -1217,6 +1248,12 @@ function draw() {
     image(activeSpriteSheet, 0, 0, frameWidth, frameHeight, 0, 0, frameWidth, frameHeight);
     noTint();
     pop();
+
+    if (typeof updateAndDrawStarCoins === "function") updateAndDrawStarCoins();
+
+    if (typeof drawSecretWallLayer === "function") {
+      drawSecretWallLayer(viewWorldW, viewWorldH);
+    }
 
     pop();
 
@@ -1433,7 +1470,7 @@ function draw() {
       
       if (r >= 0 && r < levelMap.length && c >= 0 && c < levelMap[0].length) {
         let tile = levelMap[r][c];
-        if (tile !== ' ' && tile !== 'I' && tile !== 'A' && tile !== 'L' && tile !== '|' && tile !== 'F' && tile !== 'C') { 
+        if (tile !== ' ' && tile !== 'X' && tile !== 'I' && tile !== 'A' && tile !== 'L' && tile !== '|' && tile !== 'F' && tile !== 'C') { 
           if (tile === 'B') {
             levelMap[r][c] = ' ';
             score += 50;
@@ -1491,6 +1528,12 @@ function draw() {
   translate(-cameraX, -cameraY); 
 
   drawWorld2AtmosphereAndLandmarks();
+  // 第三層：密室背景內牆層（無碰撞，墊在玩家與互動方塊後方）
+  if (typeof drawSecretBgLayer === "function") {
+    drawSecretBgLayer(viewWorldW);
+  }
+
+  // 第二層：互動地形與角色層
   drawMap(viewWorldW);
 
   if (castleFlagRaised) {
@@ -1549,6 +1592,7 @@ function draw() {
   updateAndDrawCoins(); 
   updateAndDrawBrickParticles();
   updateAndDrawWallSlideParticles();
+  if (typeof updateAndDrawStarCoins === "function") updateAndDrawStarCoins();
 
   let isInvincibleHidden = (invincibleTimer > 0 && floor(invincibleTimer / 100) % 2 === 1);
   if (!hideCharacter && !isInvincibleHidden) {
@@ -1693,6 +1737,11 @@ function draw() {
   }
 
   updateAndDrawFloatingTexts();
+
+  // 繪製前景可穿越假牆圖層 ('X')，含最外層向內半弧形缺口與玩家中心 6 格圓形透視遮罩
+  if (typeof drawSecretWallLayer === "function") {
+    drawSecretWallLayer(viewWorldW, viewWorldH);
+  }
 
   if (currentWorld === 2 && currentLevel === 4) {
     drawMinerLampAndTorches(viewWorldW, viewWorldH);
