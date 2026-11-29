@@ -185,6 +185,49 @@ if (currentWorld === 2 && currentLevel === 4) {
   text("⚙ 設定", width - 131, btnY + pillH / 2);
   text("🗺 地圖", width - 55, btnY + pillH / 2);
 
+  // === 右上角按鈕群組正下方：星星大金幣收集狀態列 ===
+  const totalStarCoins = Array.isArray(levelStarCoins) ? levelStarCoins.length : 0;
+  if (totalStarCoins > 0) {
+    const stageKey = (typeof getCurrentStarCoinStageKey === "function")
+      ? getCurrentStarCoinStageKey()
+      : `${currentWorld}-${currentLevel}`;
+    const savedList = Array.isArray(collectedStarCoins?.[stageKey]) ? collectedStarCoins[stageKey] : [];
+
+    // 對齊右上角按鈕群組的右邊界與寬度
+    const groupRightX = width - 16; // 若你按鈕右側邊距為 16px，可依你原本變數對齊
+    const rowY = btnY + pillH + 22; // 緊貼在 ⚙ 設定 / 🗺 地圖 正下方
+    const slotGap = 32;
+    const coinRadius = 12;
+
+    for (let i = 0; i < totalStarCoins; i++) {
+      // 由左到右排列在右上角按鈕群組下方
+      const slotX = groupRightX - (totalStarCoins - 1 - i) * slotGap - coinRadius - 4;
+      const isCollected = Boolean(savedList[i] || levelStarCoins[i]?.collectedThisRun);
+
+      if (isCollected) {
+        // 已吃到（包含歷史紀錄或本局剛吃到）：亮起縮小版兩層星星大金幣
+        if (typeof drawStarCoinGraphic === "function") {
+          drawStarCoinGraphic(slotX, rowY, coinRadius, 1.0, false);
+        }
+      } else {
+        // 未吃到：虛線外框＋中空中心
+        push();
+        noFill();
+        stroke(255, 255, 255, 165);
+        strokeWeight(1.8);
+        drawingContext.setLineDash([4, 3]);
+        ellipse(slotX, rowY, coinRadius * 2, coinRadius * 2);
+        drawingContext.setLineDash([]);
+
+        // 內層微弱虛線環呼應兩層結構
+        stroke(255, 255, 255, 85);
+        strokeWeight(1.1);
+        ellipse(slotX, rowY, coinRadius * 1.25, coinRadius * 1.25);
+        pop();
+      }
+    }
+  }
+
   // 電腦版底部提示膠囊
   if (controlMode === "PC") {
     let stageLabel = is1_2Intro ? "1-2 ENTRANCE" : `${currentWorld}-${currentLevel}`;
