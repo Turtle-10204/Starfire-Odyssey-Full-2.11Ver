@@ -1,1442 +1,401 @@
 // =====================================================================
-// level_tiles.js — 地形：碰撞、磚塊/問號磚、水管、旗桿、移動平台、地圖繪製。
+// maps_world1.js — 世界 1 的關卡地圖字串與 loadLevelMap。（世界 2 地圖在 world_maps.js）
 // =====================================================================
 
-// 假牆透視圓形遮罩的當前平滑半徑（px）
-let secretWallRevealRadius = 0;
-// 假牆第一層專用離屏緩衝圖層（使用 destination-out 橡皮擦模式，徹底杜絕路徑方向反轉）
-let secretWallBuffer = null;
-
-// 動態快取洞窟專用藍色磚塊貼圖（與地底藍色地板同色系，不殘留紅磚底色）
-function getCaveBrickTexture() {
-  if (textures["BRICK_CAVE"]) return textures["BRICK_CAVE"];
-  let g = createGraphics(TILE_SIZE, TILE_SIZE);
-  g.noStroke();
-
-  // 深藍磚縫底色
-  g.fill("#0B192C");
-  g.rect(0, 0, TILE_SIZE, TILE_SIZE);
-
-  let half = TILE_SIZE / 2;
-  // 上半排兩塊藍磚
-  g.fill("#1D4ED8"); // 主體鈷藍色（對齊地板深藍）
-  g.rect(1, 1, half - 2, half - 2, 2);
-  g.rect(half + 1, 1, half - 2, half - 2, 2);
-
-  // 下半排交錯藍磚
-  g.rect(1, half + 1, half / 2 - 1, half - 2, 2);
-  g.rect(half / 2 + 1, half + 1, half - 2, half - 2, 2);
-  g.rect(half * 1.5 + 1, half + 1, half / 2 - 2, half - 2, 2);
-
-  // 上緣高光（對齊地板上緣的亮藍色）
-  g.fill("#3B82F6");
-  g.rect(1, 1, half - 2, 3, 1);
-  g.rect(half + 1, 1, half - 2, 3, 1);
-  g.rect(1, half + 1, half / 2 - 1, 3, 1);
-  g.rect(half / 2 + 1, half + 1, half - 2, 3, 1);
-  g.rect(half * 1.5 + 1, half + 1, half / 2 - 2, 3, 1);
-
-  textures["BRICK_CAVE"] = g;
-  return g;
-}
-
-function addBumpTile(r, c) {
-  bumpingTiles.push({ r: r, c: c, offsetY: -10 });
-}
-
-function updateBumpingTiles() {
-  for (let i = bumpingTiles.length - 1; i >= 0; i--) {
-    bumpingTiles[i].offsetY += 1.5;
-    if (bumpingTiles[i].offsetY >= 0) {
-      bumpingTiles.splice(i, 1);
-    }
+let LEVEL_ENEMIES = {};
+const MAP_1_1 = [
+  "                                                                                                                                                                      Z                                             ",
+  "                                                                                                                                                                    OO  OO                                          ",
+  "                                                                                                                Z                                                  O      O                OOOO                     ",
+  "                                                                                                       OOOOOOOOO                                                  OGGGGGGGGO OOOO    OO   O    O                    ",
+  "                                                                                                       BBBBBBBBBB*                                               OGG      GGO    OOOO  OOO      O                   ",
+  "                                                                                               OOOOO                                                            OGG        GG    BBBB  BBB       |                  ",
+  "                                                                                               BBBBB                                                           OGG          GG                   F                  ",
+  "           ???                                                                                                                                                OGG    ??M?    GG                  F                  ",
+  "                                                      ??       OOOO                       OOOO            OOO    BB                                          OGGG            GGG                 F                  ",
+  "          OOOOO           OO                                  OP   O                      BBBB           O   O                                   OOO         GGG              GGG                F        CCC       ",
+  "          BBMBB           PP                   OO            OPP    O    ?M?  PP                        O     O                                 O   O    OO  GG    ????????    GG                F       CCCCC      ",
+  "                    OO    PP    OO            OOOO   BBBB   OPPP    PO        PP       PP               P     P  BBBB                          OP   PO   ??  G                  G                F       CCCCC      ",
+  "                    PP    PP    PP           OPOOPO        OPPPP    PPO       PP       PP               P     P                               OPP   PPO     O                                    F       CCCCC      ",
+  "                    PP    PP    PP           PPOOPP       OPPPPP    PPPO      PP       PP               P     P                               PPP   PPP     O    G         G                     S       CCCCC      ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGG  GGGGGGGGGGGGGGG====GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG  ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGG  G           GG     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG  ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGG  G       Z   GG    GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG  ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGG     OOOOO    G    GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG  ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGG     BBBBBBB      GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG  ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGG                 GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG  ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGG  G             GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG  ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG  "
+];
+LEVEL_ENEMIES["1-1"] = [
+  {
+    "type": "goomba",
+    "col": 24,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 30,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 53,
+    "row": 20
+  },
+  {
+    "type": "goomba",
+    "col": 58,
+    "row": 20
+  },
+  {
+    "type": "koopa",
+    "col": 81,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 84,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 94,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 96,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 98,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 100,
+    "row": 13
+  },
+  {
+    "type": "koopa",
+    "col": 103,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 118,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 121,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 125,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 128,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 131,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 134,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 137,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 140,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 164,
+    "row": 13
+  },
+  {
+    "type": "goomba",
+    "col": 168,
+    "row": 13
   }
-}
+];
 
-function getTileBumpOffset(r, c) {
-  for (let bt of bumpingTiles) {
-    if (bt.r === r && bt.c === c) return bt.offsetY;
+
+const MAP_1_2_INTRO = [
+  "                              ",
+  "                              ",
+  "                              ",
+  "                              ",
+  "                              ",
+  "                              ",
+  "                              ",
+  "                              ",
+  "                    PP        ",
+  "                    PP        ",
+  "                    PP        ",
+  "                  HHPP        ",
+  "                  HHPP        ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+];
+
+const MAP_1_2 = [
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                          SSSSSS                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                  Z                                                                                                                                         Z                                                       ",
+  "                    OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO  OOOOOOOOOOOOOOOOOO                                    ",
+  "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB                                    ",
+  "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                        OO                          ",
+  "                                                                                                                                                                                        II                          ",
+  "                                                                                                                         OOOO                                                                    |                  ",
+  "                                                                                                                        OP  OO                                                         OOO       F                  ",
+  "               OOO                                                                                                     OPP   O       GGG                 =======                       III       F                  ",
+  "                        OOOO                                                                                          OPPP   O      G   G                                                        F                  ",
+  "           OO           B?MB                                    ?*?                                                  OPPPP   OO    G     G                                            OOOO       F                  ",
+  "           BB       OOO      OOO                                                                                    OPPPPP    O   G       G          ????       ????                  IIII       F        CCC       ",
+  "                    BBB      BBB                            ???     ???                                            OPPPPPP    O   G       GG               ?M?                                   F       CCCCC      ",
+  "         P    P                                    P   P                    P   P                                 OPPPPPPP    O  G         G                                         OOOOO       F       CCCCC      ",
+  "         P    P                                   PP   PP                  PP   PP                               OPPPPPPPP    OO     Z                                               IIIII       F       CCCCC      ",
+  "         P    P                                  PPP   PPP                PPP   PPP                             OPPPPPPPPP     OO                   P               P                            S       CCCCC      ",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+];
+LEVEL_ENEMIES["1-2"] = [
+  {
+    "type": "koopa",
+    "col": 25,
+    "row": 19
+  },
+  {
+    "type": "koopa",
+    "col": 37,
+    "row": 19
+  },
+  {
+    "type": "koopa",
+    "col": 18,
+    "row": 19
+  },
+  {
+    "type": "goomba",
+    "col": 60,
+    "row": 19
+  },
+  {
+    "type": "goomba",
+    "col": 71,
+    "row": 19
+  },
+  {
+    "type": "goomba",
+    "col": 85,
+    "row": 19
+  },
+  {
+    "type": "goomba",
+    "col": 89,
+    "row": 19
+  },
+  {
+    "type": "goomba",
+    "col": 92,
+    "row": 19
+  },
+  {
+    "type": "goomba",
+    "col": 94,
+    "row": 19
+  },
+  {
+    "type": "goomba",
+    "col": 96,
+    "row": 19
+  },
+  {
+    "type": "goomba",
+    "col": 98,
+    "row": 19
+  },
+  {
+    "type": "goomba",
+    "col": 100,
+    "row": 19
+  },
+  {
+    "type": "koopa",
+    "col": 103,
+    "row": 19
+  },
+  {
+    "type": "koopa",
+    "col": 151,
+    "row": 19
+  },
+  {
+    "type": "koopa",
+    "col": 156,
+    "row": 19
+  },
+  {
+    "type": "koopa",
+    "col": 162,
+    "row": 19
   }
-  return 0;
-}
+];
 
-function checkLavaHazard(cx, cy, cw, ch) {
-  let left = cx - cw / 2 + 4;
-  let right = cx + cw / 2 - 4;
-  let bottom = cy + ch / 2;
-  let startCol = floor(left / TILE_SIZE);
-  let endCol = floor(right / TILE_SIZE);
-  let row = floor(bottom / TILE_SIZE);
 
-  if (row >= 0 && row < levelMap.length) {
-    for (let c = startCol; c <= endCol; c++) {
-      if (c >= 0 && c < levelMap[0].length && levelMap[row][c] === 'L') {
-        return true;
+const MAP_1_3 = [
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                 |                  ",
+  "                         OOO                                                         ?                                                                                                           F                  ",
+  "                                          TTTTT                                                                                                                                TTTTTT            F                  ",
+  "                        TTTT                                                      BBBBBBB                                     TTTTT                                                              F                  ",
+  "                                                                                                                                                                     TTTT                        F                  ",
+  "            B?MB                  TTTTT               TTTTTTT                                            TTTTTT                                           SS                                     F        CCC       ",
+  "                                                                               BBBBBBBBBBBBB                                                             SSS                                     F       CCCCC      ",
+  "                                                                                                                                                        SSSS                                     F       CCCCC      ",
+  "                                                                                                   TTTT                                                SSSSS                                     F       CCCCC      ",
+  "                                                                               TTTTTTTTTTTTT                                                          SSSSSS                                     S       CCCCC      ",
+  "GGGGGGGGGGGGGGGGGG                                                                                                                               GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGG                                                                                                                               GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+];
+
+const MAP_1_4 = [
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "G                                                                                                                                                                                                                  G",
+  "G                                                                                                                                                                                                                  G",
+  "G                                                                                                                                                                                                                  G",
+  "G                                                                                                                                                                                                                  G",
+  "                OOO                                 BBBBBBBBBBB                                                                                                                                                    G",
+  "G                     ?                             B         B                                                                                                                                                    G",
+  "G                                                   B   ?M?   B                                                                                 BBBBBBBB                                                           G",
+  "G         B?MB                                      B         B                                                                                 B      B                                                           G",
+  "G                                                   BBBBBBBBBBB                                     GGGGGGGGGG                                  B   I  B                                       A                   G",
+  "G                                                                              GGG                  G        G                                                                                 S                   G",
+  "G                        S                                                                          G        G                                                         DDDDDDDDDDDDDDDDDDDDDDDDD     CCCCCCCC      G",
+  "G                       SS                                              E                           G        G                                                         G                       G     C      C      G",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGG"
+];
+
+let levelMap = [];
+
+let flagCol = -1; 
+
+let nextPowerCycle = 0;
+
+function loadLevelMap(sourceMap, secretOverlayMap = null) {
+  flagDropY = 0;
+  levelMap = [];
+  secretWallMap = [];
+  flagCol = -1;
+  bridgeTiles = [];
+  for (let r = 0; r < sourceMap.length; r++) {
+    let rowArr = sourceMap[r].split('');
+    let overlayStr = (Array.isArray(secretOverlayMap) && typeof secretOverlayMap[r] === "string") ? secretOverlayMap[r] : "";
+    let secretRow = Array(rowArr.length).fill(' ');
+
+    for (let c = 0; c < rowArr.length; c++) {
+      // 支援雙圖層傳入前景假牆字串
+      if (overlayStr[c] === 'X') {
+        secretRow[c] = 'X';
+      }
+      // 同時相容單層地圖直接寫 'X'：自動抽離到前景假牆圖層，底層維持可通行空白
+      if (rowArr[c] === 'X') {
+        secretRow[c] = 'X';
+        rowArr[c] = ' ';
+      }
+      if (rowArr[c] === '|' || rowArr[c] === 'F') {
+        flagCol = c;
+      }
+      if (rowArr[c] === 'D') {
+        bridgeTiles.push({ r: r, c: c });
       }
     }
+    levelMap.push(rowArr);
+    secretWallMap.push(secretRow);
   }
-  return false;
+  bridgeTiles.sort((a, b) => b.c - a.c);
 }
 
-function updateMovingPlatforms() {
-  for (let mp of movingPlatforms) {
-    let oldX = mp.x;
-    mp.x += mp.speed;
-    if (mp.x <= mp.minX) {
-      mp.x = mp.minX;
-      mp.speed *= -1;
-    } else if (mp.x >= mp.maxX) {
-      mp.x = mp.maxX;
-      mp.speed *= -1;
-    }
-    mp.dx = mp.x - oldX;
-  }
-}
-
-function drawMovingPlatforms() {
-  for (let mp of movingPlatforms) {
-    fill(currentLevel === 4 ? "#8D99AE" : "#E07A5F");
-    stroke("#2B2D42");
-    strokeWeight(2);
-    rect(mp.x, mp.y, mp.w, mp.h, 4);
-    fill(currentLevel === 4 ? "#EDF2F4" : "#F2CC8F");
-    noStroke();
-    rect(mp.x + 4, mp.y + 3, mp.w - 8, 5, 2);
-  }
-}
-
-function checkEnterPipe(cx, cy, cw, ch) {
-  if (!isOnGround) return;
-  let rightEdge = cx + cw / 2 + 6;
-  let col = floor(rightEdge / TILE_SIZE);
-  let startRow = floor((cy - ch / 2 + 4) / TILE_SIZE);
-  let endRow = floor((cy + ch / 2 - 4) / TILE_SIZE);
-
-  if (col < 0 || col >= levelMap[0].length) return;
-  for (let row = startRow; row <= endRow; row++) {
-    if (row >= 0 && row < levelMap.length && levelMap[row][col] === 'H') {
-      let mouthCol = col;
-      while (mouthCol > 0 && levelMap[row][mouthCol - 1] === 'H') {
-        mouthCol--;
-      }
-      let endCol = col;
-      while (endCol + 1 < levelMap[row].length && levelMap[row][endCol + 1] === 'H') {
-        endCol++;
-      }
-      let bottomPipeRow = row;
-      while (bottomPipeRow + 1 < levelMap.length && levelMap[bottomPipeRow + 1][mouthCol] === 'H') {
-        bottomPipeRow++;
-      }
-
-      pipeMouthX = mouthCol * TILE_SIZE;
-      pipeTargetX = ((mouthCol + endCol + 1) / 2) * TILE_SIZE + cw / 2;
-      pipeTargetY = (bottomPipeRow + 1) * TILE_SIZE - ch / 2 - 0.5;
-      pipeClipDir = "LEFT_OF_X";
-      pipeAlignActive = true;
-
-      gameState = "ENTERING_PIPE";
-      stateTimer = millis();
-      isAttacking = false;
-      isCrouching = false;
-      isGliding = false;
-      if (typeof resetWallJumpState === "function") resetWallJumpState();
-      playSFX("shrink");
-      return;
-    }
-  }
-}
-
-function checkHiddenBlockHit(hitX, hitY) {
-  let col = floor(hitX / TILE_SIZE);
-  let row = floor(hitY / TILE_SIZE);
-
-  if (row >= 0 && row < levelMap.length && col >= 0 && col < levelMap[0].length) {
-    if (levelMap[row][col] === 'I') {
-      levelMap[row][col] = 'E';
-      addBumpTile(row, col);
-      addCoinAndScore(col * TILE_SIZE + TILE_SIZE / 2, row * TILE_SIZE);
-      return true;
-    }
-  }
-  return false;
-}
-
-function checkHitTile(hitX, hitY) {
-  let col = floor(hitX / TILE_SIZE);
-  let row = floor(hitY / TILE_SIZE);
-
-  if (row >= 0 && row < levelMap.length && col >= 0 && col < levelMap[0].length) {
-    let tile = levelMap[row][col];
-    
-    if (tile === '?') {
-      levelMap[row][col] = 'E'; 
-      addBumpTile(row, col);
-      addCoinAndScore(col * TILE_SIZE + TILE_SIZE / 2, row * TILE_SIZE);
-    } else if (tile === 'M' || tile === '*') {
-      levelMap[row][col] = 'E';
-      addBumpTile(row, col);
-      spawnPowerupFromBlock(tile, col * TILE_SIZE + TILE_SIZE / 2, row * TILE_SIZE - TILE_SIZE / 2);
-    } else if (tile === 't') {
-      levelMap[row][col] = 'E';
-      addBumpTile(row, col);
-      torchCount += 16;
-      playSFX("powerup");
-      floatingTexts.push({ text: "獲得 16 根火把！", x: col * TILE_SIZE - 30, y: row * TILE_SIZE - 20, vy: -1.5, life: 70, isOneUp: true });
-    } else if (tile === 'B') {
-      if (powerLevel >= 2) {
-        levelMap[row][col] = ' ';
-        score += 50;
-        playSFX("brick");
-        spawnBrickParticles(col * TILE_SIZE + TILE_SIZE / 2, row * TILE_SIZE + TILE_SIZE / 2);
-      } else {
-        addBumpTile(row, col);
-        playSFX("stomp");
-      }
-    }
-  }
-}
-
-function spawnBrickParticles(bx, by) {
-  let dirs = [[-3, -8], [3, -8], [-2, -5], [2, -5]];
-  for (let d of dirs) {
-    brickParticles.push({
-      x: bx,
-      y: by,
-      vx: d[0],
-      vy: d[1],
-      life: 40
-    });
-  }
-}
-
-function updateAndDrawBrickParticles() {
-  for (let i = brickParticles.length - 1; i >= 0; i--) {
-    let p = brickParticles[i];
-    p.x += p.vx;
-    p.y += p.vy;
-    p.vy += 0.5;
-    p.life--;
-
-    let isCaveBrick = (currentLevel === 2 && !is1_2Intro) || (currentWorld === 2 && (currentLevel === 3 || currentLevel === 4 || currentLevel === 5));
-    fill(isCaveBrick ? "#2563EB" : (currentLevel === 4 ? "#6c757d" : "#A33B20"));
-    rect(p.x - 6, p.y - 6, 12, 12);
-
-    if (p.life <= 0) {
-      brickParticles.splice(i, 1);
-    }
-  }
-}
-
-function checkFlagpole(cx, cy, cw, ch) {
-  // 1. 偵測 World 2 中繼存檔旗 ('R')：依是否在 2-1 秘室分別寫入獨立檢查點，互不覆蓋
-  let pCol = floor(cx / TILE_SIZE);
-  let pRow = floor(cy / TILE_SIZE);
-  for (let r = pRow - 1; r <= pRow + 1; r++) {
-    for (let c = pCol - 1; c <= pCol + 1; c++) {
-      if (r >= 0 && r < levelMap.length && c >= 0 && c < levelMap[0].length) {
-        if (levelMap[r][c] === 'R') {
-          for (let fr = 0; fr < levelMap.length; fr++) {
-            if (levelMap[fr][c] === 'R') levelMap[fr][c] = 'r';
-          }
-
-          let inSubSecret = (typeof is2_1SubSecret !== "undefined" && is2_1SubSecret);
-          if (inSubSecret) {
-            window.subSecretCheckpointState = {
-              active: true,
-              world: currentWorld,
-              level: currentLevel,
-              col: c,
-              x: c * TILE_SIZE + TILE_SIZE / 2,
-              y: (r - 1) * TILE_SIZE
-            };
-          } else {
-            checkpointState = {
-              active: true,
-              world: currentWorld,
-              level: currentLevel,
-              x: c * TILE_SIZE + TILE_SIZE / 2,
-              y: (r - 1) * TILE_SIZE
-            };
-          }
-
-          playSFX("powerup");
-          floatingTexts.push({
-            text: inSubSecret ? "SECRET CHECKPOINT!" : "CHECKPOINT!",
-            x: c * TILE_SIZE - 30,
-            y: r * TILE_SIZE - 45,
-            vy: -1.5,
-            life: 90,
-            isOneUp: true
-          });
-
-          if (powerLevel === 1) {
-            transformFromBig = false;
-            transformToBig = true;
-            powerLevel = 2;
-            powerType = "mushroom";
-            gameState = "TRANSFORM_FREEZE";
-            transformTimer = 500;
-            transformIsDamage = false;
-          }
-        }
-
-        // 2. 偵測 2-1 隱藏高空秘密終點旗杆 ('H'，僅在 currentWorld === 2 時)
-        if (currentWorld === 2 && levelMap[r][c] === 'H') {
-          isSecretClear = true;
-          playSFX("1up");
-          score += 10000;
-          floatingTexts.push({ text: "SECRET GOAL! +10000", x: c * TILE_SIZE - 50, y: r * TILE_SIZE - 30, vy: -1.5, life: 120, isOneUp: true });
-
-          characterX = c * TILE_SIZE + TILE_SIZE / 2;
-          velocityY = 0;
-          isGliding = false;
-          isAttacking = false;
-          isCrouching = false;
-          gameState = "FLAG_SLIDE";
-
-          let minCastleCol = 9999;
-          let maxCastleCol = -1;
-          for (let cr = 0; cr < levelMap.length; cr++) {
-            for (let cc = c + 1; cc < levelMap[cr].length; cc++) {
-              if (levelMap[cr][cc] === 'C') {
-                minCastleCol = min(minCastleCol, cc);
-                maxCastleCol = max(maxCastleCol, cc);
-              }
-            }
-          }
-          if (maxCastleCol !== -1) {
-            castleTargetX = ((minCastleCol + maxCastleCol + 1) / 2) * TILE_SIZE;
-          } else {
-            castleTargetX = (c + 7.5) * TILE_SIZE;
-          }
-          return;
-        }
-      }
-    }
-  }
-  if (flagCol === -1 || gameState !== "PLAYING") return;
-
-  let topFlagRow = 3;
-  let bottomFlagRow = 11;
-  for (let r = 0; r < levelMap.length; r++) {
-    if (levelMap[r][flagCol] === '|' || levelMap[r][flagCol] === 'F') {
-      topFlagRow = r;
-      break;
-    }
-  }
-  for (let r = topFlagRow; r < levelMap.length; r++) {
-    if (levelMap[r][flagCol] === '|' || levelMap[r][flagCol] === 'F') {
-      bottomFlagRow = r;
-    }
-  }
-  let poleTopY = topFlagRow * TILE_SIZE - 8;
-  let poleBottomY = (bottomFlagRow + 1) * TILE_SIZE;
-  if (cy + ch / 2 < poleTopY || cy - ch / 2 > poleBottomY) return;
-
-  let flagX = flagCol * TILE_SIZE + TILE_SIZE / 2;
-  if (cx + cw / 2 >= flagX - 6) {
-    characterX = flagX;
-    velocityY = 0;
-    isGliding = false;
-    isAttacking = false;
-    isCrouching = false;
-    gameState = "FLAG_SLIDE";
-    playSFX("clear");
-
-    // 改用相對於旗桿頂端 (topFlagRow) 的格數差計算評分，
-    // 無論地圖增加多少列（15 列或 25+ 列），抓到旗桿最頂端都能穩定拿到 10000 分 + 1UP！
-    let grabRow = floor(cy / TILE_SIZE);
-    let poleSpanRows = max(1, bottomFlagRow - topFlagRow);
-    let relRow = grabRow - topFlagRow;
-    let normalizedRel = (relRow / poleSpanRows) * 8; // 標準化到 8 格高旗桿刻度
-
-    let earnedPoints = 200;
-    if (relRow <= 0 || normalizedRel <= 0.35) {
-      earnedPoints = 10000;
-      triggerOneUp(flagX + 25, cy - 30);
-    } else if (normalizedRel <= 1.35) {
-      earnedPoints = 8000;
-    } else if (normalizedRel <= 2.35) {
-      earnedPoints = 4000;
-    } else if (normalizedRel <= 3.35) {
-      earnedPoints = 2000;
-    } else if (normalizedRel <= 4.35) {
-      earnedPoints = 1000;
-    } else if (normalizedRel <= 5.35) {
-      earnedPoints = 800;
-    } else if (normalizedRel <= 6.85) {
-      earnedPoints = 400;
-    } else {
-      earnedPoints = 200;
-    }
-
-    score += earnedPoints;
-
-    floatingTexts.push({
-      text: "+" + earnedPoints,
-      x: flagX + 25,
-      y: cy,
-      vy: -1.5,
-      life: 120 
-    });
-
-    let minCastleCol = 9999;
-    let maxCastleCol = -1;
-    for (let r = 0; r < levelMap.length; r++) {
-      for (let c = flagCol + 1; c < levelMap[r].length; c++) {
-        if (levelMap[r][c] === 'C') {
-          minCastleCol = min(minCastleCol, c);
-          maxCastleCol = max(maxCastleCol, c);
-        }
-      }
-    }
-    if (maxCastleCol !== -1) {
-      castleTargetX = ((minCastleCol + maxCastleCol + 1) / 2) * TILE_SIZE;
-    } else {
-      castleTargetX = flagX + 8 * TILE_SIZE;
-    }
-  }
-}
-
-function drawPipesOnly() {
-  push();
-  imageMode(CORNER);
-  for (let row = 0; row < levelMap.length; row++) {
-    for (let col = 0; col < levelMap[row].length; col++) {
-      let tile = levelMap[row][col];
-      if (tile === 'P' || tile === 'p' || tile === 'u' || tile === 'V' ) {
-        let isCeilingPipe = (row >= 2 && levelMap[0][col] === 'B' && levelMap[1][col] === 'B' && levelMap[2][col] === tile);
-        let isMouth = isCeilingPipe
-          ? (row === levelMap.length - 1 || levelMap[row + 1][col] !== tile)
-          : (row === 0 || levelMap[row - 1][col] !== tile);
-        image(isMouth ? textures["PIPE_TOP"] : textures["PIPE"], col * TILE_SIZE, row * TILE_SIZE);
-      } else if (tile === 'H') {
-        if (row > 0 && levelMap[row - 1][col] === 'H') continue;
-
-        let isDoubleH = (row + 1 < levelMap.length && levelMap[row + 1][col] === 'H');
-        let pipeHHeight = isDoubleH ? TILE_SIZE * 2 : TILE_SIZE;
-        let isLeftMouth = (col === 0 || levelMap[row][col - 1] !== 'H');
-        let px = col * TILE_SIZE;
-        let py = row * TILE_SIZE - 6;
-        let ph = pipeHHeight + 6;
-
-        noStroke();
-        fill("#1B7F3A");
-        rect(px, py, TILE_SIZE, ph);
-        fill("#2EC4B6");
-        rect(px, py + 5, TILE_SIZE, 6);
-        fill("#80ED99");
-        rect(px, py + 15, TILE_SIZE, 14);
-        fill("#134E27");
-        rect(px, py + ph - 10, TILE_SIZE, 10);
-
-        if (isLeftMouth) {
-          fill("#0D3B1E");
-          rect(px - 2, py - 3, 12, ph + 6, 2);
-          fill("#1B7F3A");
-          rect(px, py - 1, 8, ph + 2);
-          fill("#80ED99");
-          rect(px + 2, py + 12, 4, 18);
-        }
-      }
-    }
-  }
-  pop();
-}
-
-// 繪製「無頂部草皮」的純泥土／地下岩石方塊（從貼圖 50% 以下裁取，完全避開草皮鋸齒尖端的綠色像素）
-function drawDirtTileWithoutGrass(tex, drawX, drawY, targetGfx = null) {
-  if (!tex) return;
-  let srcY = Math.ceil(tex.height * 0.5);
-  let srcH = Math.max(1, tex.height - srcY);
-  if (targetGfx) {
-    targetGfx.image(tex, drawX, drawY, TILE_SIZE, TILE_SIZE, 0, srcY, tex.width, srcH);
-  } else {
-    image(tex, drawX, drawY, TILE_SIZE, TILE_SIZE, 0, srcY, tex.width, srcH);
-  }
-}
-
-function drawMap(viewWorldW = width) {
-  let isUnderground = (currentLevel === 2 && !is1_2Intro);
-  push();
-  imageMode(CORNER);
-
-  for (let row = 0; row < levelMap.length; row++) {
-    for (let col = 0; col < levelMap[row].length; col++) {
-      let tile = levelMap[row][col];
-      let tileX = col * TILE_SIZE;
-      let tileY = row * TILE_SIZE + getTileBumpOffset(row, col);
-
-      if (tileX + TILE_SIZE > cameraX && tileX < cameraX + viewWorldW) {
-        if (tile === 'V') {
-          noStroke();
-          fill("#B07D3B");
-          rect(tileX, tileY, TILE_SIZE, TILE_SIZE);
-          fill("#8C5A1E");
-          let wave = sin(frameCount * 0.12 + col) * 6;
-          ellipse(tileX + 20 + wave, tileY + 8, 28, 7);
-          ellipse(tileX + 20 - wave, tileY + 24, 22, 6);
-          continue;
-        }
-        if (tile === 'Q') {
-          continue;
-        }
-        if (tile === 'K') {
-          noStroke();
-          fill("#2D6A4F");
-          rect(tileX + 10, tileY + 2, 20, TILE_SIZE - 2, 8);
-          rect(tileX + 2, tileY + 12, 8, 12, 4);
-          rect(tileX + 30, tileY + 8, 8, 12, 4);
-
-          fill("#1B4332");
-          rect(tileX + 15, tileY + 6, 2, TILE_SIZE - 9, 1);
-          rect(tileX + 23, tileY + 6, 2, TILE_SIZE - 9, 1);
-
-          let spikePulse = sin(frameCount * 0.15 + col * 0.5 + row * 0.3);
-          let spikeAlpha = map(spikePulse, -1, 1, 120, 255);
-
-          fill(255, 253, 240, spikeAlpha);
-          triangle(tileX + 10, tileY + 7, tileX + 5, tileY + 8.5, tileX + 10, tileY + 10);
-          triangle(tileX + 10, tileY + 28, tileX + 5, tileY + 29.5, tileX + 10, tileY + 31);
-          triangle(tileX + 30, tileY + 5, tileX + 35, tileY + 6.5, tileX + 30, tileY + 8);
-          triangle(tileX + 30, tileY + 24, tileX + 35, tileY + 25.5, tileX + 30, tileY + 27);
-          triangle(tileX + 2, tileY + 16.5, tileX - 3, tileY + 18, tileX + 2, tileY + 19.5);
-          triangle(tileX + 38, tileY + 12.5, tileX + 43, tileY + 14, tileX + 38, tileY + 15.5);
-
-          fill(255, 243, 176, spikeAlpha);
-          triangle(tileX + 14, tileY + 13, tileX + 12, tileY + 14, tileX + 14, tileY + 15);
-          triangle(tileX + 26, tileY + 19, tileX + 28, tileY + 20, tileX + 26, tileY + 21);
-
-          if (row > 0 && levelMap[row - 1][col] !== 'K') {
-            let flowerAlpha = map(spikePulse, -1, 1, 200, 255);
-            fill(230, 57, 70, flowerAlpha);
-            ellipse(tileX + 20, tileY + 2, 10, 8);
-          }
-          continue;
-        }
-        if (tile === 'R' || tile === 'r') {
-          stroke("#FFFFFF");
-          strokeWeight(4);
-          line(tileX + 20, tileY, tileX + 20, tileY + TILE_SIZE);
-          noStroke();
-          if (row > 0 && levelMap[row - 1][col] !== 'R' && levelMap[row - 1][col] !== 'r') {
-            fill(tile === 'r' ? "#38B000" : "#F77F00");
-            triangle(tileX + 22, tileY + 2, tileX + 46, tileY + 12, tileX + 22, tileY + 22);
-          }
-          continue;
-        }
-        if (tile === 'W') {
-          noStroke();
-          fill("#FFFFFF");
-          rect(tileX, tileY + 4, TILE_SIZE, 22, 10);
-          ellipse(tileX + 10, tileY + 6, 20, 16);
-          ellipse(tileX + 28, tileY + 6, 22, 18);
-          continue;
-        }
-        if (currentWorld === 2 && (tile === 'G' || tile === 'S')) {
-          stroke("#9C6644");
-          strokeWeight(2);
-          fill(tile === 'G' ? "#E6CCB2" : "#DDB892");
-          rect(tileX, tileY, TILE_SIZE, TILE_SIZE, 3);
-          noStroke();
-          fill("#B08968");
-          rect(tileX + 6, tileY + 6, 10, 6, 2);
-          continue;
-        }
-        if (tile === 'G') {
-          let tex = textures["G_DAY"];
-          if (currentLevel === 4) tex = textures["G_CASTLE"];
-          else if (currentLevel === 3) tex = textures["G_SKY"];
-          else if (isUnderground) tex = textures["G_UNDER"];
-
-          // 只有最頂層露出天空空間的 'G' 才畫草皮；
-          // 正上方若為第二層實心方塊，或正上方為第一層假牆 'X'（代表埋在地底），一律改畫純泥土避免草皮漏餡
-          let aboveTile = (row > 0 && levelMap[row - 1]) ? levelMap[row - 1][col] : ' ';
-          let aboveSecret = (row > 0 && typeof secretWallMap !== "undefined" && Array.isArray(secretWallMap) && secretWallMap[row - 1])
-            ? secretWallMap[row - 1][col]
-            : ' ';
-          let hasCoverAbove = isSolidTileForSecretEdge(aboveTile) || aboveSecret === 'X';
-          if (hasCoverAbove && currentLevel !== 4) {
-            drawDirtTileWithoutGrass(tex, tileX, tileY);
-          } else {
-            image(tex, tileX, tileY);
-          }
-        } else if (tile === 'B') {
-          let isCaveTheme = isUnderground || (currentWorld === 2 && (currentLevel === 3 || currentLevel === 4 || currentLevel === 5));
-          image(isCaveTheme ? getCaveBrickTexture() : textures["BRICK"], tileX, tileY);
-        } else if (tile === '?' || tile === 'M' || tile === '*' || tile === 't') {
-          image(textures["QBOX"], tileX, tileY);
-          if (floor(frameCount / 15) % 2 === 0) {
-            noStroke();
-            fill(255, 255, 220, 75);
-            rect(tileX + 3, tileY + 3, TILE_SIZE - 6, TILE_SIZE - 6, 3);
-          }
-        } else if (tile === 'E') {
-          image(textures["EMPTY"], tileX, tileY);
-        } else if (tile === 'O') {
-          let spinW = max(5, abs(cos(frameCount * 0.08 + col * 0.5)) * 18);
-          fill("#FFD166");
-          stroke("#B8860B");
-          strokeWeight(2);
-          ellipse(tileX + TILE_SIZE / 2, tileY + TILE_SIZE / 2, spinW, 24);
-          noStroke();
-        } else if (tile === 'T') {
-          fill("#C87D4B");
-          rect(tileX, tileY, TILE_SIZE, TILE_SIZE * 0.45);
-          fill("#8D5524");
-          rect(tileX, tileY + TILE_SIZE * 0.45, TILE_SIZE, TILE_SIZE * 0.55);
-        } else if (tile === 'D') {
-          fill("#D4A373");
-          rect(tileX, tileY, TILE_SIZE, TILE_SIZE * 0.4);
-          fill("#6C757D");
-          rect(tileX + 6, tileY + TILE_SIZE * 0.4, TILE_SIZE - 12, TILE_SIZE * 0.3);
-        } else if (tile === 'L') {
-          noStroke();
-          fill("#FF2A00");
-          rect(tileX, tileY, TILE_SIZE, TILE_SIZE);
-          fill("#FF9E00");
-          let wave = sin(frameCount * 0.1 + col) * 4;
-          rect(tileX, tileY + 4 + wave, TILE_SIZE, 8);
-        } else if (tile === 'A') {
-          noStroke();
-          fill("#ADB5BD");
-          rect(tileX + 18, tileY + 6, 4, 28);
-          fill("#FFD700");
-          arc(tileX + 20, tileY + 14, 24, 18, -HALF_PI, HALF_PI);
-        } else if (tile === 'P' || tile === 'p' || tile === 'u') {
-          let isCeilingPipe = (row >= 2 && levelMap[0][col] === 'B' && levelMap[1][col] === 'B' && levelMap[2][col] === tile);
-          let isMouth = isCeilingPipe
-            ? (row === levelMap.length - 1 || levelMap[row + 1][col] !== tile)
-            : (row === 0 || levelMap[row - 1][col] !== tile);
-          image(isMouth ? textures["PIPE_TOP"] : textures["PIPE"], tileX, tileY);
-        } else if (tile === 'H') {
-          if (currentWorld === 2) {
-            stroke("#FFD166");
-            strokeWeight(5);
-            line(tileX + 20, tileY, tileX + 20, tileY + TILE_SIZE);
-            noStroke();
-            if (row > 0 && levelMap[row - 1][col] !== 'H') {
-              fill("#E63946");
-              let fy = tileY + flagDropY;
-              triangle(tileX + 22, fy + 2, tileX + 52, fy + 14, tileX + 22, fy + 26);
-            }
-            continue;
-          }
-          if (!(row > 0 && levelMap[row - 1][col] === 'H')) {
-            let isDoubleH = (row + 1 < levelMap.length && levelMap[row + 1][col] === 'H');
-            let pipeHHeight = isDoubleH ? TILE_SIZE * 2 : TILE_SIZE;
-            let isLeftMouth = (col === 0 || levelMap[row][col - 1] !== 'H');
-            let px = tileX;
-            let py = tileY - 6;
-            let ph = pipeHHeight + 6;
-
-            noStroke();
-            fill("#1B7F3A");
-            rect(px, py, TILE_SIZE, ph);
-            fill("#2EC4B6");
-            rect(px, py + 5, TILE_SIZE, 6);
-            fill("#80ED99");
-            rect(px, py + 15, TILE_SIZE, 14);
-            fill("#134E27");
-            rect(px, py + ph - 10, TILE_SIZE, 10);
-
-            if (isLeftMouth) {
-              fill("#0D3B1E");
-              rect(px - 2, py - 3, 12, ph + 6, 2);
-              fill("#1B7F3A");
-              rect(px, py - 1, 8, ph + 2);
-              fill("#80ED99");
-              rect(px + 2, py + 12, 4, 18);
-            }
-          }
-        } else if (tile === '=') {
-          noStroke();
-          fill("#6C584C");
-          rect(tileX, tileY + 4, TILE_SIZE, 14, 3);
-          fill("#DDB892");
-          rect(tileX, tileY, TILE_SIZE, 7, 3);
-          fill("#EDE0D4");
-          rect(tileX + 4, tileY + 1, TILE_SIZE - 8, 2, 1);
-        } else if (tile === 'S') {
-          image(textures["STAIR"], tileX, tileY);
-        } else if (tile === 'F') {
-          noStroke();
-          fill("#FFFFFF");
-          rect(tileX + TILE_SIZE / 2 - 4, tileY, 8, TILE_SIZE);
-        } else if (tile === '|') {
-          noStroke();
-          fill("#FFFFFF");
-          rect(tileX + TILE_SIZE / 2 - 4, tileY, 8, TILE_SIZE);
-          if (row === 0 || (levelMap[row - 1][col] !== '|' && levelMap[row - 1][col] !== 'F')) {
-            fill("#2ECC71");
-            let fy = tileY + flagDropY;
-            triangle(tileX + TILE_SIZE / 2 - 4, fy, tileX + TILE_SIZE / 2 - 36, fy + 15, tileX + TILE_SIZE / 2 - 4, fy + 30);
-          }
-        } else if (tile === 'C') {
-          let isTop = (row === 0 || levelMap[row - 1][col] !== 'C');
-          let isBottom = (row === levelMap.length - 1 || levelMap[row + 1][col] !== 'C');
-          let isLeftEdge = (col === 0 || levelMap[row][col - 1] !== 'C');
-          let isRightEdge = (col === levelMap[0].length - 1 || levelMap[row][col + 1] !== 'C');
-          let isCenterDoor = (row >= 11 && !isLeftEdge && !isRightEdge &&
-                              col >= 2 && levelMap[row][col - 2] === 'C' &&
-                              col + 2 < levelMap[0].length && levelMap[row][col + 2] === 'C');
-
-          let isW2 = (currentWorld === 2);
-          let isSecretCastle = (isW2 && typeof is2_1SubSecret !== "undefined" && is2_1SubSecret);
-
-          if (isTop) {
-            let tex = !isW2
-              ? textures["CASTLE_TOP"]
-              : (isSecretCastle
-                  ? (textures["CASTLE_SLATE_TOP"] || textures["CASTLE_TOP"])
-                  : (textures["CASTLE_SAND_TOP"] || textures["CASTLE_TOP"]));
-            image(tex, tileX, tileY);
-          } else if (isCenterDoor) {
-            let tex = !isW2
-              ? textures["CASTLE_DOOR"]
-              : (isSecretCastle
-                  ? (textures["CASTLE_SLATE_DOOR"] || textures["CASTLE_DOOR"])
-                  : (textures["CASTLE_SAND_DOOR"] || textures["CASTLE_DOOR"]));
-            image(tex, tileX, tileY);
-          } else {
-            let tex = !isW2
-              ? textures["CASTLE_WALL"]
-              : (isSecretCastle
-                  ? (textures["CASTLE_SLATE_WALL"] || textures["CASTLE_WALL"])
-                  : (textures["CASTLE_SAND_WALL"] || textures["CASTLE_WALL"]));
-            image(tex, tileX, tileY);
-            if (!isBottom && (isLeftEdge || isRightEdge)) {
-              fill(isSecretCastle ? "#112A38" : (isW2 ? "#2B190E" : "#1A0505"));
-              rect(tileX + 13, tileY + 10, 14, 20, 7, 7, 0, 0);
-            }
-          }
-        }
-      }
-    }
-  }
-
-  let startC = max(0, floor(cameraX / TILE_SIZE) - 2);
-  let endC = min(levelMap[0].length - 1, ceil((cameraX + viewWorldW) / TILE_SIZE) + 2);
-
-  let moundTopY = {};
-  let moundBotY = {};
-  let hasCeilingPour = {};
-
-  for (let col = startC; col <= endC; col++) {
-    let r = 0;
-    while (r < levelMap.length) {
-      if (levelMap[r][col] === 'Q') {
-        let topR = r;
-        while (r + 1 < levelMap.length && levelMap[r + 1][col] === 'Q') r++;
-        let botR = r;
-        if (botR >= 10) {
-          moundTopY[col] = topR * TILE_SIZE;
-          moundBotY[col] = (botR + 1) * TILE_SIZE;
-          if (topR <= 2) hasCeilingPour[col] = true;
-        }
-      }
-      r++;
-    }
-  }
-
-  for (let pass = 0; pass < 2; pass++) {
-    let nextTop = {};
-    for (let cStr in moundTopY) {
-      let c = int(cStr);
-      if (hasCeilingPour[c]) {
-        nextTop[c] = moundTopY[c];
-        continue;
-      }
-      let cur = moundTopY[c];
-      let l = (moundTopY[c - 1] !== undefined) ? moundTopY[c - 1] : cur + TILE_SIZE * 0.55;
-      let r = (moundTopY[c + 1] !== undefined) ? moundTopY[c + 1] : cur + TILE_SIZE * 0.55;
-      nextTop[c] = l * 0.25 + cur * 0.5 + r * 0.25;
-    }
-    moundTopY = nextTop;
-  }
-
-  noStroke();
-  let c = startC;
-  while (c <= endC) {
-    if (moundTopY[c] !== undefined) {
-      let runStart = c;
-      while (c + 1 <= endC && moundTopY[c + 1] !== undefined) c++;
-      let runEnd = c;
-
-      let maxBotY = 0;
-      for (let sc = runStart; sc <= runEnd; sc++) {
-        maxBotY = max(maxBotY, moundBotY[sc]);
-      }
-
-      let checkRowL = constrain(floor(moundTopY[runStart] / TILE_SIZE), 0, levelMap.length - 1);
-      let checkRowR = constrain(floor(moundTopY[runEnd] / TILE_SIZE), 0, levelMap.length - 1);
-      let leftWall = (runStart > 0 && levelMap[checkRowL][runStart - 1] !== ' ' && levelMap[checkRowL][runStart - 1] !== 'Q');
-      let rightWall = (runEnd + 1 < levelMap[0].length && levelMap[checkRowR][runEnd + 1] !== ' ' && levelMap[checkRowR][runEnd + 1] !== 'Q');
-
-      let getSampleY = (sc) => moundTopY[sc];
-      let leftBoundaryY = (leftWall || hasCeilingPour[runStart]) ? moundTopY[runStart] : maxBotY;
-      let rightBoundaryY = (rightWall || hasCeilingPour[runEnd]) ? moundTopY[runEnd] : maxBotY;
-
-      let pts = [];
-      pts.push({ x: runStart * TILE_SIZE, y: leftBoundaryY });
-      for (let sc = runStart; sc <= runEnd; sc++) {
-        if (hasCeilingPour[sc]) {
-          pts.push({ x: sc * TILE_SIZE, y: moundTopY[sc] });
-          pts.push({ x: (sc + 1) * TILE_SIZE, y: moundTopY[sc] });
-        } else {
-          pts.push({ x: sc * TILE_SIZE + TILE_SIZE * 0.5, y: getSampleY(sc) });
-        }
-      }
-      pts.push({ x: (runEnd + 1) * TILE_SIZE, y: rightBoundaryY });
-
-      fill("#D4A373");
-      beginShape();
-      vertex(runStart * TILE_SIZE, maxBotY);
-      for (let i = 0; i < pts.length - 1; i++) {
-        let p0 = pts[i];
-        let p1 = pts[i + 1];
-        if (abs(p1.x - p0.x) < 0.01 && abs(p1.y - p0.y) < 0.01) continue;
-        let steps = 8;
-        for (let s = 0; s <= steps; s++) {
-          let t = s / steps;
-          let cosT = (1 - cos(t * PI)) * 0.5;
-          let sx = lerp(p0.x, p1.x, t);
-          let sy = lerp(p0.y, p1.y, cosT);
-          vertex(sx, sy);
-        }
-      }
-      vertex((runEnd + 1) * TILE_SIZE, maxBotY);
-      endShape(CLOSE);
-
-      fill(250, 237, 205, 165);
-      for (let sc = runStart; sc <= runEnd; sc++) {
-        let wave = sin(frameCount * 0.09 + sc * 0.7) * 3;
-        for (let wy = moundTopY[sc] + 16; wy < maxBotY - 8; wy += 24) {
-          ellipse(sc * TILE_SIZE + 20 + wave, wy, 14, 4);
-        }
-      }
-    }
-    c++;
-  }
-
-  pop();
-}
-
-// 取得前景假牆磚 ('X') 對應的關卡偽裝貼圖
-function getSecretWallBaseTexture() {
-  if (currentWorld === 2) return null;
-  let isUnderground = (currentLevel === 2 && !is1_2Intro);
-  if (currentLevel === 4) return textures["G_CASTLE"];
-  if (currentLevel === 3) return textures["G_SKY"];
-  if (isUnderground) return textures["G_UNDER"];
-  return textures["G_DAY"];
-}
-
-// 同步第三層（密室背景內牆圖層 secretBgMap）：
-// 凡第一層 secretWallMap 放置了 'X'，就自動在第三層對應座標生成無碰撞背景內牆 'W'
-function syncSecretBgMap() {
-  if (typeof secretWallMap === "undefined" || !Array.isArray(secretWallMap) || secretWallMap.length === 0) {
-    secretBgMap = [];
-    return;
-  }
-  let numRows = secretWallMap.length;
-  if (!Array.isArray(secretBgMap) || secretBgMap.length !== numRows) {
-    secretBgMap = new Array(numRows);
-  }
-  for (let r = 0; r < numRows; r++) {
-    let rowStr = secretWallMap[r] || "";
-    let bgRow = "";
-    for (let c = 0; c < rowStr.length; c++) {
-      bgRow += (rowStr[c] === 'X') ? 'W' : ' ';
-    }
-    secretBgMap[r] = bgRow;
-  }
-}
-
-// 繪製第三層：密室背景內牆層（純無草皮的深色土壁／石壁材質，墊在玩家與互動方塊後方，無任何碰撞）
-function drawSecretBgLayer(viewWorldW = width) {
-  syncSecretBgMap();
-  if (!Array.isArray(secretBgMap) || secretBgMap.length === 0) return;
-
-  let numRows = secretBgMap.length;
-  let numCols = secretBgMap[0] ? secretBgMap[0].length : 0;
-  let startC = max(0, floor(cameraX / TILE_SIZE) - 2);
-  let endC = min(numCols - 1, ceil((cameraX + viewWorldW) / TILE_SIZE) + 2);
-  if (endC < startC) return;
-
-  const hasBgAt = (rr, cc) => {
-    return rr >= 0 && rr < numRows &&
-           secretBgMap[rr] && cc >= 0 && cc < secretBgMap[rr].length &&
-           secretBgMap[rr][cc] !== ' ';
-  };
-
-  let isUnderground = (currentLevel === 2 && !is1_2Intro);
-  let baseColor = "#6B381B";
-  let pebbleColor = "#4A240E";
-  if (currentWorld === 2) {
-    baseColor = "#7F4F24";
-    pebbleColor = "#582F0E";
-  } else if (currentLevel === 4) {
-    baseColor = "#2B2D42";
-    pebbleColor = "#1A1B26";
-  } else if (isUnderground) {
-    baseColor = "#1B3A4B";
-    pebbleColor = "#0B2545";
-  }
-
-  push();
-  noStroke();
-
-  for (let r = 0; r < numRows; r++) {
-    for (let c = startC; c <= endC; c++) {
-      if (!hasBgAt(r, c)) continue;
-
-      let tileX = c * TILE_SIZE;
-      let tileY = r * TILE_SIZE;
-
-      // 純內壁底色（完全不畫草皮）
-      fill(baseColor);
-      rect(tileX, tileY, TILE_SIZE, TILE_SIZE);
-
-      // 內壁碎石／磚塊細節紋理
-      fill(pebbleColor);
-      rect(tileX + 6, tileY + 8, 10, 6, 2);
-      rect(tileX + 24, tileY + 22, 10, 6, 2);
-      rect(tileX + 10, tileY + 28, 8, 5, 2);
-
-      // 密室背牆外圍邊界內陰影，增加立體深度
-      fill(0, 0, 0, 95);
-      if (!hasBgAt(r - 1, c)) rect(tileX, tileY, TILE_SIZE, 6);
-      if (!hasBgAt(r + 1, c)) rect(tileX, tileY + TILE_SIZE - 4, TILE_SIZE, 4);
-      if (!hasBgAt(r, c - 1)) rect(tileX, tileY, 5, TILE_SIZE);
-      if (!hasBgAt(r, c + 1)) rect(tileX + TILE_SIZE - 5, tileY, 5, TILE_SIZE);
-    }
-  }
-
-  pop();
-}
-
-// 判斷底層地形方塊是否屬於「實心方塊」
-function isSolidTileForSecretEdge(tile) {
-  if (!tile || tile === ' ' || tile === 'X') return false;
-  return (
-    tile !== 'I' &&
-    tile !== 'A' &&
-    tile !== 'L' &&
-    tile !== 'F' &&
-    tile !== '|' &&
-    tile !== 'C' &&
-    tile !== 'O' &&
-    tile !== 'Q' &&
-    tile !== 'V' &&
-    tile !== 'K' &&
-    tile !== 'R' &&
-    tile !== 'r' &&
-    !(currentWorld === 2 && tile === 'H')
-  );
-}
-
-// 繪製第一層（最前景可穿越假牆圖層 'X'）：
-// 1. 只有最頂層且正上方沒有方塊/'X'的格子才畫草皮；其餘全部裁取純泥土（0 綠色像素殘留）
-// 2. 暴露在空氣中的連續 'X' 外緣，以 destination-out 橡皮擦挖出「覆蓋整段外緣的向內大半弧缺口（凹入半格）」
-// 3. 玩家走進 'X' 時，擦除擴散圓形透視窗，並對透視窗內的人物與空間套上一層暗色環境遮罩，融入密室光影
-// 4. 完整支援垂直攝影機 cameraY（多列地底／高空地圖不裁切、不錯位）
-function drawSecretWallLayer(viewWorldW = width, viewWorldH = height) {
-  if (typeof secretWallMap === "undefined" || !Array.isArray(secretWallMap) || secretWallMap.length === 0) {
-    secretWallRevealRadius = 0;
-    return;
-  }
-
-  let camY = (typeof cameraY === "number") ? cameraY : 0;
-  let numRows = secretWallMap.length;
-  let numCols = secretWallMap[0] ? secretWallMap[0].length : 0;
-  let startC = max(0, floor(cameraX / TILE_SIZE) - 2);
-  let endC = min(numCols - 1, ceil((cameraX + viewWorldW) / TILE_SIZE) + 2);
-  if (endC < startC) return;
-
-  const isSecretAt = (rr, cc) => {
-    return rr >= 0 && rr < numRows &&
-           secretWallMap[rr] && cc >= 0 && cc < secretWallMap[rr].length &&
-           secretWallMap[rr][cc] === 'X';
-  };
-
-  const isBlockedOrConnectedAt = (rr, cc) => {
-    if (rr < 0 || rr >= numRows || cc < 0 || cc >= numCols) return true;
-    if (isSecretAt(rr, cc)) return true;
-    let baseTile = (levelMap[rr] && levelMap[rr][cc]) ? levelMap[rr][cc] : ' ';
-    return isSolidTileForSecretEdge(baseTile);
-  };
-
-  let visibleTiles = [];
-  for (let r = 0; r < numRows; r++) {
-    for (let c = startC; c <= endC; c++) {
-      if (isSecretAt(r, c)) {
-        visibleTiles.push({ r: r, c: c });
-      }
-    }
-  }
-  if (visibleTiles.length === 0) {
-    secretWallRevealRadius = 0;
-    return;
-  }
-
-  // 檢查玩家是否進入 'X' 區域
-  let isPlayerInsideSecretWall = false;
-  if (
-    typeof characterX === "number" &&
-    typeof characterY === "number" &&
-    !hideCharacter &&
-    gameState !== "DEVICE_SELECT" &&
-    gameState !== "WORLD_MAP"
-  ) {
-    let isBig = (typeof powerLevel !== "undefined" && powerLevel >= 2);
-    let hbW = isBig ? BIG_HITBOX_W : BASE_HITBOX_W;
-    let hbH = (typeof prevHitboxH === "number" && prevHitboxH > 0) ? prevHitboxH : (isBig ? BIG_HITBOX_H : BASE_HITBOX_H);
-    let pStartCol = floor((characterX - hbW / 2 + 2) / TILE_SIZE);
-    let pEndCol   = floor((characterX + hbW / 2 - 2) / TILE_SIZE);
-    let pStartRow = floor((characterY - hbH / 2 + 2) / TILE_SIZE);
-    let pEndRow   = floor((characterY + hbH / 2 - 2) / TILE_SIZE);
-
-    for (let pr = pStartRow; pr <= pEndRow; pr++) {
-      for (let pc = pStartCol; pc <= pEndCol; pc++) {
-        if (isSecretAt(pr, pc)) {
-          isPlayerInsideSecretWall = true;
-          break;
-        }
-      }
-      if (isPlayerInsideSecretWall) break;
-    }
-  }
-
-  // 平滑動畫過渡：進入時從 0 向外擴散到 6 格；離開時平滑收合回 0
-  let maxRevealRadius = 6 * TILE_SIZE;
-  let targetRadius = isPlayerInsideSecretWall ? maxRevealRadius : 0;
-  let easing = isPlayerInsideSecretWall ? 0.16 : 0.22;
-  secretWallRevealRadius = lerp(secretWallRevealRadius, targetRadius, easing);
-  if (abs(secretWallRevealRadius - targetRadius) < 0.8) {
-    secretWallRevealRadius = targetRadius;
-  }
-
-  // 初始化或調整離屏緩衝大小（覆蓋當前畫面可視世界寬高）
-  let bufW = max(1, ceil(viewWorldW));
-  let bufH = max(1, ceil(viewWorldH));
-  if (!secretWallBuffer || secretWallBuffer.width !== bufW || secretWallBuffer.height !== bufH) {
-    secretWallBuffer = createGraphics(bufW, bufH);
-  }
-
-  secretWallBuffer.clear();
-  secretWallBuffer.push();
-  secretWallBuffer.imageMode(CORNER);
-
-  let baseTex = getSecretWallBaseTexture();
-
-  // 步驟 1：將可見的 'X' 方塊貼圖完整畫到離屏緩衝（扣除 cameraX, camY 對齊可視視窗）
-  // 只有最頂層且上方無任何實心方塊或 'X' 的格子才顯示草皮；其餘一律畫純泥土（0 綠色像素）
-  for (let t of visibleTiles) {
-    let drawX = t.c * TILE_SIZE - cameraX;
-    let drawY = t.r * TILE_SIZE - camY;
-    let hasCoverAbove = isBlockedOrConnectedAt(t.r - 1, t.c);
-
-    if (currentWorld === 2) {
-      secretWallBuffer.stroke("#9C6644");
-      secretWallBuffer.strokeWeight(2);
-      secretWallBuffer.fill("#E6CCB2");
-      secretWallBuffer.rect(drawX, drawY, TILE_SIZE, TILE_SIZE, 3);
-      secretWallBuffer.noStroke();
-      secretWallBuffer.fill("#B08968");
-      secretWallBuffer.rect(drawX + 6, drawY + 6, 10, 6, 2);
-    } else if (baseTex) {
-      if (hasCoverAbove && currentLevel !== 4) {
-        drawDirtTileWithoutGrass(baseTex, drawX, drawY, secretWallBuffer);
-      } else {
-        secretWallBuffer.image(baseTex, drawX, drawY);
-      }
-    } else {
-      secretWallBuffer.noStroke();
-      secretWallBuffer.fill("#7F5539");
-      secretWallBuffer.rect(drawX, drawY, TILE_SIZE, TILE_SIZE);
-    }
-  }
-
-  // 步驟 2：切換為 destination-out 橡皮擦模式，挖出「覆蓋整段連續暴露外緣的向內大半弧缺口」
-  let bufCtx = secretWallBuffer.drawingContext;
-  bufCtx.save();
-  bufCtx.globalCompositeOperation = "destination-out";
-  secretWallBuffer.noStroke();
-  secretWallBuffer.fill(0, 0, 0, 255);
-
-  let notchDepth = TILE_SIZE * 0.45; // 向內凹入約半個方塊深度
-
-  // 橫向連續暴露外緣（上緣／下緣）：弧線寬度撐滿整段連續格子
-  for (let r = 0; r < numRows; r++) {
-    let c = startC;
-    while (c <= endC) {
-      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r - 1, c)) {
-        let runStart = c;
-        while (c + 1 <= endC && isSecretAt(r, c + 1) && !isBlockedOrConnectedAt(r - 1, c + 1)) c++;
-        let span = c - runStart + 1;
-        secretWallBuffer.ellipse(
-          ((runStart + c + 1) / 2) * TILE_SIZE - cameraX,
-          r * TILE_SIZE - camY,
-          span * TILE_SIZE,
-          notchDepth * 2
-        );
-      }
-      c++;
-    }
-
-    c = startC;
-    while (c <= endC) {
-      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r + 1, c)) {
-        let runStart = c;
-        while (c + 1 <= endC && isSecretAt(r, c + 1) && !isBlockedOrConnectedAt(r + 1, c + 1)) c++;
-        let span = c - runStart + 1;
-        secretWallBuffer.ellipse(
-          ((runStart + c + 1) / 2) * TILE_SIZE - cameraX,
-          (r + 1) * TILE_SIZE - camY,
-          span * TILE_SIZE,
-          notchDepth * 2
-        );
-      }
-      c++;
-    }
-  }
-
-  // 縱向連續暴露外緣（左緣／右緣）：弧線高度撐滿整段連續格子（如 2 格高就從頂端弧到底端）
-  for (let c = startC; c <= endC; c++) {
-    let r = 0;
-    while (r < numRows) {
-      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r, c - 1)) {
-        let runStart = r;
-        while (r + 1 < numRows && isSecretAt(r + 1, c) && !isBlockedOrConnectedAt(r + 1, c - 1)) r++;
-        let span = r - runStart + 1;
-        secretWallBuffer.ellipse(
-          c * TILE_SIZE - cameraX,
-          ((runStart + r + 1) / 2) * TILE_SIZE - camY,
-          notchDepth * 2,
-          span * TILE_SIZE
-        );
-      }
-      r++;
-    }
-
-    r = 0;
-    while (r < numRows) {
-      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r, c + 1)) {
-        let runStart = r;
-        while (r + 1 < numRows && isSecretAt(r + 1, c) && !isBlockedOrConnectedAt(r + 1, c + 1)) r++;
-        let span = r - runStart + 1;
-        secretWallBuffer.ellipse(
-          (c + 1) * TILE_SIZE - cameraX,
-          ((runStart + r + 1) / 2) * TILE_SIZE - camY,
-          notchDepth * 2,
-          span * TILE_SIZE
-        );
-      }
-      r++;
-    }
-  }
-
-  // 步驟 3：若玩家在假牆內，用橡皮擦擦除擴散圓形透視窗範圍內的假牆
-  if (secretWallRevealRadius > 0.5) {
-    secretWallBuffer.ellipse(
-      characterX - cameraX,
-      characterY - camY,
-      secretWallRevealRadius * 2,
-      secretWallRevealRadius * 2
-    );
-  }
-
-  bufCtx.restore();
-  secretWallBuffer.pop();
-
-  // 步驟 4：將擦除完成的離屏緩衝貼回主畫布對應的 (cameraX, camY) 位置
-  push();
-  imageMode(CORNER);
-  image(secretWallBuffer, cameraX, camY);
-
-  // 步驟 5：玩家進入 'X' 區域時，在透視窗與 'X' 重疊範圍內套上一層暗色環境遮罩，
-  // 讓身處密室中的人物與物件自然融入暗色背景牆光影，不會亮得像貼紙
-  if (secretWallRevealRadius > 0.5) {
-    let shadowAlpha = map(secretWallRevealRadius, 0, maxRevealRadius, 0, 92, true);
-    let ctx = drawingContext;
-    ctx.save();
-    ctx.beginPath();
-    for (let t of visibleTiles) {
-      ctx.rect(t.c * TILE_SIZE, t.r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
-    }
-    ctx.clip();
-
-    noStroke();
-    fill(10, 12, 22, shadowAlpha);
-    ellipse(characterX, characterY, secretWallRevealRadius * 2, secretWallRevealRadius * 2);
-    ctx.restore();
-  }
-
-  pop();
-}
-
-function checkCollision(cx, cy, cw, ch) {
-  let left = cx - cw / 2;
-  let right = cx + cw / 2;
-  let top = cy - ch / 2;
-  let bottom = cy + ch / 2; 
-
-  let startCol = floor(left / TILE_SIZE);
-  let endCol = floor(right / TILE_SIZE);
-  let startRow = floor(top / TILE_SIZE);
-  let endRow = floor(bottom / TILE_SIZE);
-
-  for (let r = startRow; r <= endRow; r++) {
-    for (let c = startCol; c <= endCol; c++) {
-      if (r >= 0 && r < levelMap.length && c >= 0 && c < levelMap[0].length) {
-        let tile = levelMap[r][c];
-        if (tile !== ' ' && tile !== 'X' && tile !== 'Z' && tile !== 'I' && tile !== 'A' && tile !== 'L' && tile !== 'F' && tile !== '|' && tile !== 'C' && tile !== 'O'  && tile !== 'Q' && tile !== 'V' && tile !== 'K' && tile !== 'R' && tile !== 'r' && !(currentWorld === 2 && tile === 'H')) {
-          return true; 
-        }
-      }
-    }
-  }
-  return false;
-}
-// =====================================================================
-// 星星大金幣系統（2x2 佔用格，地圖字元 'Z' 為左上角基準格）
-// =====================================================================
-if (typeof collectedStarCoins === "undefined") window.collectedStarCoins = {};
-if (typeof levelStarCoins === "undefined") window.levelStarCoins = [];
-let _lastScannedLevelMapRef = null;
-let _lastScannedStageKey = "";
-
-function getCurrentStarCoinStageKey() {
-  let w = (typeof currentWorld !== "undefined") ? currentWorld : 1;
-  let l = (typeof currentLevel !== "undefined") ? currentLevel : 1;
-  let sub = (typeof is2_1SubSecret !== "undefined" && is2_1SubSecret) ? "-sub" : "";
-  return `${w}-${l}${sub}`;
-}
-
-// 自動偵測 levelMap 載入或切換，掃描所有 'Z' 並按由左到右順序建立實體
-function syncStarCoinsFromLevelMap() {
-  if (typeof levelMap === "undefined" || !Array.isArray(levelMap) || levelMap.length === 0) return;
-  let stageKey = getCurrentStarCoinStageKey();
-  if (_lastScannedLevelMapRef === levelMap && _lastScannedStageKey === stageKey) return;
-
-  _lastScannedLevelMapRef = levelMap;
-  _lastScannedStageKey = stageKey;
-  levelStarCoins = [];
-
-  for (let r = 0; r < levelMap.length; r++) {
-    let rowStr = levelMap[r];
-    if (!rowStr) continue;
-    for (let c = 0; c < rowStr.length; c++) {
-      if (rowStr[c] === 'Z') {
-        levelStarCoins.push({
-          x: c * TILE_SIZE,
-          y: r * TILE_SIZE,
-          w: TILE_SIZE * 2,
-          h: TILE_SIZE * 2,
-          col: c,
-          row: r,
-          index: 0,
-          collectedThisRun: false,
-          wasPreviouslyCollected: false,
-          collectTimer: 0,
-          spinPhase: c * 0.4,
-          particles: []
-        });
-      }
-    }
-  }
-
-  // 由左到右排序編號
-  levelStarCoins.sort((a, b) => a.col - b.col || a.row - b.row);
-
-  if (!Array.isArray(collectedStarCoins[stageKey])) {
-    collectedStarCoins[stageKey] = new Array(levelStarCoins.length).fill(false);
-  } else {
-    while (collectedStarCoins[stageKey].length < levelStarCoins.length) {
-      collectedStarCoins[stageKey].push(false);
-    }
-  }
-
-  levelStarCoins.forEach((sc, idx) => {
-    sc.index = idx;
-    sc.wasPreviouslyCollected = Boolean(collectedStarCoins[stageKey][idx]);
-  });
-}
-
-function drawFivePointStar(cx, cy, outerR, innerR) {
-  beginShape();
-  for (let i = 0; i < 10; i++) {
-    let angle = -HALF_PI + (i * PI) / 5;
-    let rad = (i % 2 === 0) ? outerR : innerR;
-    vertex(cx + cos(angle) * rad, cy + sin(angle) * rad);
-  }
-  endShape(CLOSE);
-}
-
-// 共用繪圖：同時支援關卡內 80x80 大金幣 與 HUD 右上角縮小版圖標
-function drawStarCoinGraphic(cx, cy, radius, spinScaleX, isBlueMode) {
-  push();
-  translate(cx, cy);
-  scale(max(0.14, abs(spinScaleX)), 1);
-
-  let rimDark   = isBlueMode ? color(29, 78, 216)   : color(180, 110, 10);
-  let rimLight  = isBlueMode ? color(96, 165, 250)  : color(255, 225, 90);
-  let faceOuter = isBlueMode ? color(37, 99, 235)   : color(245, 175, 25);
-  let faceInner = isBlueMode ? color(147, 197, 253) : color(255, 238, 120);
-  let starFill  = isBlueMode ? color(239, 246, 255) : color(255, 252, 210);
-  let starEdge  = isBlueMode ? color(30, 64, 175)   : color(195, 125, 15);
-
-  // 外層立體厚邊
-  noStroke();
-  fill(rimDark);
-  ellipse(0, 2, radius * 2, radius * 2);
-  fill(faceOuter);
-  ellipse(0, 0, radius * 1.94, radius * 1.94);
-
-  // 外圈高光環
-  noFill();
-  stroke(rimLight);
-  strokeWeight(max(1.2, radius * 0.08));
-  ellipse(0, 0, radius * 1.72, radius * 1.72);
-
-  // 內層凹陷圓盤（兩層結構）
-  fill(faceInner);
-  stroke(rimDark);
-  strokeWeight(max(1, radius * 0.05));
-  ellipse(0, 0, radius * 1.38, radius * 1.38);
-
-  // 中央五角星浮雕
-  fill(starFill);
-  stroke(starEdge);
-  strokeWeight(max(0.8, radius * 0.04));
-  drawFivePointStar(0, 0, radius * 0.48, radius * 0.21);
-
-  pop();
-}
-
-function updateAndDrawStarCoins() {
-  syncStarCoinsFromLevelMap();
-  if (levelStarCoins.length === 0) return;
-
-  let stageKey = getCurrentStarCoinStageKey();
-  let dt = 1 / 60;
-
-  // 取得玩家碰撞箱（完全對齊你原本 drawSecretWallLayer 的寫法）
-  let canCheckPlayer = (
-    typeof characterX === "number" &&
-    typeof characterY === "number" &&
-    !hideCharacter &&
-    gameState === "PLAYING"
-  );
-  let isBig = (typeof powerLevel !== "undefined" && powerLevel >= 2);
-  let hbW = isBig ? BIG_HITBOX_W : BASE_HITBOX_W;
-  let hbH = (typeof prevHitboxH === "number" && prevHitboxH > 0) ? prevHitboxH : (isBig ? BIG_HITBOX_H : BASE_HITBOX_H);
-  let pLeft = characterX - hbW / 2;
-  let pRight = characterX + hbW / 2;
-  let pTop = characterY - hbH / 2;
-  let pBottom = characterY + hbH / 2;
-
-  for (let i = 0; i < levelStarCoins.length; i++) {
-    let sc = levelStarCoins[i];
-
-    // 1. 玩家觸碰偵測
-    if (!sc.collectedThisRun && canCheckPlayer) {
-      let overlap =
-        pRight > sc.x + 4 &&
-        pLeft < sc.x + sc.w - 4 &&
-        pBottom > sc.y + 4 &&
-        pTop < sc.y + sc.h - 4;
-
-      if (overlap) {
-        sc.collectedThisRun = true;
-        sc.collectTimer = 0.25; // 0.25 秒高速旋轉飛升演出
-
-        playSFX("starCoin");
-        score += 4000;
-        floatingTexts.push({
-          text: "+4000",
-          x: sc.x + sc.w / 2 - 24,
-          y: sc.y,
-          vy: -1.6,
-          life: 75,
-          isOneUp: true
-        });
-
-        // 噴出約 12 顆稀疏的閃爍星星粒子
-        let cx = sc.x + sc.w / 2;
-        let cy = sc.y + sc.h / 2;
-        for (let p = 0; p < 12; p++) {
-          let ang = (TWO_PI / 12) * p + random(-0.22, 0.22);
-          let spd = random(1.8, 4.2);
-          sc.particles.push({
-            x: cx + cos(ang) * random(6, 18),
-            y: cy + sin(ang) * random(6, 18),
-            vx: cos(ang) * spd,
-            vy: sin(ang) * spd - 0.7,
-            size: random(3.5, 6.5),
-            life: random(0.28, 0.45),
-            maxLife: 0.45
-          });
-        }
-      }
-    }
-
-    // 2. 更新並繪製粒子特效
-    for (let p = sc.particles.length - 1; p >= 0; p--) {
-      let pt = sc.particles[p];
-      pt.x += pt.vx;
-      pt.y += pt.vy;
-      pt.vy += 0.08;
-      pt.life -= dt;
-      if (pt.life <= 0) {
-        sc.particles.splice(p, 1);
-      } else {
-        push();
-        noStroke();
-        let alpha = map(pt.life, 0, pt.maxLife, 0, 255);
-        if (sc.wasPreviouslyCollected) {
-          fill(147, 197, 253, alpha);
-        } else {
-          fill(255, 232, 95, alpha);
-        }
-        drawFivePointStar(pt.x, pt.y, pt.size, pt.size * 0.42);
-        pop();
-      }
-    }
-
-    // 3. 繪製大金幣本體
-    if (!sc.collectedThisRun) {
-      sc.spinPhase += 0.045;
-      let bobY = sin(frameCount * 0.06 + sc.index) * 3.5;
-      let cx = sc.x + sc.w / 2;
-      let cy = sc.y + sc.h / 2 + bobY;
-      drawStarCoinGraphic(cx, cy, 34, cos(sc.spinPhase), sc.wasPreviouslyCollected);
-    } else if (sc.collectTimer > 0) {
-      sc.collectTimer = max(0, sc.collectTimer - dt);
-      let progress = 1 - sc.collectTimer / 0.25; // 0 -> 1
-      sc.spinPhase += 0.045 * 4; // 4 倍角速度快速旋轉
-      let liftY = -28 * sin(progress * HALF_PI); // 原地向上輕微飛起
-      let cx = sc.x + sc.w / 2;
-      let cy = sc.y + sc.h / 2 + liftY;
-
-      push();
-      drawingContext.globalAlpha = 1 - progress * 0.85;
-      drawStarCoinGraphic(cx, cy, 34 * (1 + progress * 0.12), cos(sc.spinPhase), sc.wasPreviouslyCollected);
-      pop();
-    }
-  }
-}
-// 過關進城堡時呼叫：正式把本局吃到的星星大金幣寫入永久紀錄
-function commitStageStarCoins() {
-  if (!Array.isArray(levelStarCoins) || levelStarCoins.length === 0) return;
-  let stageKey = getCurrentStarCoinStageKey();
-  if (!Array.isArray(collectedStarCoins[stageKey])) {
-    collectedStarCoins[stageKey] = new Array(levelStarCoins.length).fill(false);
-  }
-  for (let i = 0; i < levelStarCoins.length; i++) {
-    if (levelStarCoins[i].collectedThisRun) {
-      collectedStarCoins[stageKey][i] = true;
-    }
-  }
-}
+const SECRET_1_1 = [
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                    XXXXXX                                          ",
+  "                                                                                                                                                                   XXXXXXXX                                         ",
+  "                                                                                                                                                                  XXXXXXXXXX                                        ",
+  "                                                                                                                                                                 XXXXXXXXXXXX                                       ",
+  "                                                                                                                                                                 XXXXXXXXXXXX                                       ",
+  "                                                                                                                                                                XXXXXXXXXXXXXX                                      ",
+  "                                                                                                                                                               XXXXXXXXXXXXXXXX                                     ",
+  "                                                                                                                                                              XXXXXXXXXXXXXXXXXX                                    ",
+  "                                                                                                                                                             XXXXXXXXXXXXXXXXXXXX                                   ",
+  "                                                                                                                                                             XXXXXXXXXXXXXXXXXXXX                                   ",
+  "                                               XX               XXXX                                                                                                                                                ",
+  "                                               XX XXXXXXXXXXX  XXXXX                                                                                                                                                ",
+  "                                               XX XXXXXXXXXXX  XXXX                                                                                                                                                 ",
+  "                                               XXXXXXXXXXXXXX XXXX                                                                                                                                                  ",
+  "                                               XXXXXXXXXXXXXXXXXX                                                                                                                                                   ",
+  "                                               XXXXXXXXXXXXXXXXX                                                                                                                                                    ",
+  "                                               XX XXXXXXXXXXXXX                                                                                                                                                     ",
+  "                                                                                                                                                                                                                    "
+];
+
+const SECRET_1_2 = [
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                          XXXXXX                                                    ",
+  "                                                                                                                                                          XXXXXX                                                    ",
+  "                                                                                                                                                          XXXXXX                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                     XXX                                                                            ",
+  "                                                                                                                                    XXXXX                                                                           ",
+  "                                                                                                                                   XXXXXXX                                                                          ",
+  "                                                                                                                                   XXXXXXX                                                                          ",
+  "                                                                                                                                  XXXXXXXXX                                                                         ",
+  "                                                                                                                                 XXXXXXXXXXX                                                                        ",
+  "                                                                                                                                 XXXXXXXXXXX                                                                        ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    "
+];
