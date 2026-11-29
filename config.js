@@ -103,3 +103,8 @@ const BASE_HITBOX_H = 46;
 const BIG_HITBOX_W = 28;
 
 const BIG_HITBOX_H = 74;
+
+// 紀錄各關卡已收集的星星大金幣（例如 collectedStarCoins["1-1"] = [true, false, true]）
+let collectedStarCoins = {};
+// 本次遊玩當前關卡的即時大金幣清單（由左到右排序）
+let levelStarCoins = [];
