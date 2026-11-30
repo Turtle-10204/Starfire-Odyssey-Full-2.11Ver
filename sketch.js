@@ -58,6 +58,17 @@ function syncOneWayPlatformsFromMap() {
   let stageKey = `${currentWorld}-${currentLevel}-${window.isInMinerSupplyRoom ? 1 : 0}-${typeof is2_1SubSecret !== "undefined" && is2_1SubSecret ? 1 : 0}`;
   if (_lastOneWayMapRef === levelMap && _lastOneWayStageKey === stageKey) return;
 
+  // 若 1-3 地圖高度已從舊版 15 列擴增，自動將舊座標建立的 movingPlatforms 往上平移對齊 Row 10
+  if (currentWorld === 1 && currentLevel === 3 && levelMap.length > 15 && Array.isArray(movingPlatforms)) {
+    let addedRows = levelMap.length - 15;
+    for (let mp of movingPlatforms) {
+      if (!mp._heightAdjustedForExpandedMap) {
+        mp.y -= addedRows * TILE_SIZE;
+        mp._heightAdjustedForExpandedMap = true;
+      }
+    }
+  }
+
   let scanned = [];
   for (let r = 0; r < levelMap.length; r++) {
     for (let c = 0; c < levelMap[r].length; c++) {
