@@ -272,18 +272,143 @@ const MAP_1_3 = [
   "                                                                                                                                                                                                                    ",
   "                                                                                                                                                                                                                    ",
   "                                                                                                                                                                                                                    ",
-  "                                                                                                                                                                                                 |                  ",
-  "                         OOO                                                         ?                                                                                                           F                  ",
-  "                                          TTTTT                                                                                                                                TTTTTT            F                  ",
-  "                        TTTT                                                      BBBBBBB                                     TTTTT                                                              F                  ",
-  "                                                                                                                                                                     TTTT                        F                  ",
-  "            B?MB                  TTTTT               TTTTTTT                                            TTTTTT                                           SS                                     F        CCC       ",
-  "                                                                               BBBBBBBBBBBBB                                                             SSS                                     F       CCCCC      ",
-  "                                                                                                                                                        SSSS                                     F       CCCCC      ",
-  "                                                                                                   TTTT                                                SSSSS                                     F       CCCCC      ",
-  "                                                                               TTTTTTTTTTTTT                                                          SSSSSS                                     S       CCCCC      ",
-  "GGGGGGGGGGGGGGGGGG                                                                                                                               GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
-  "GGGGGGGGGGGGGGGGGG                                                                                                                               GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                              OOOO                                                                                                                                                  ",
+  "                                                             O    O                                                                                                                                                 ",
+  "                                                        OOOOO                                                                                                                                                       ",
+  "                       Z                OOO             BBBBB      OO                                                                         O                                                                     ",
+  "                                        ???                       BBOO               BBBBBBBBBB=====BBBB                                       O                                                                    ",
+  "                       ==                         BBB              BBO    OOOOO    BBB                                                         O                                                                    ",
+  "                                                BBB                 BB    BBBBO   BB                                                            O                                                                   ",
+  "                                                                              O                                                                 O                                                                   ",
+  "                                      BBBBBBB                                 O                =====                                            O                                                                   ",
+  "                            =====                                             O                                                                 Z                                                                   ",
+  "                                                                            O O O                                                                                                                                   ",
+  "                                                                             OOO                                                                 O                                                                  ",
+  "                                                                              O                B?MB                                              O                                                                  ",
+  "                                                                                                                                                 O                                                                  ",
+  "                            =====                                                                                                                O                                      OOOOO                       ",
+  "                                                                                                                                                 O                                      BBBBB                       ",
+  "                                                                                             =========                                        S  O                               OOOOO           |                  ",
+  "                           OO                                                                                                                 SS O                               BBBBB           F                  ",
+  "                          O                                                                                                                   SSS                          OOOOO                 F                  ",
+  "                          O BBBBB                                            SSS                                                              SSSS                         BBBBB                 F                  ",
+  "                          O                                              SSSSS SSSSS                                                          SSSSS                                              F                  ",
+  "       OOOO        OOO    O                                            SSS         SSS       =========                                        SSSSSS                                             F        CCC       ",
+  "       BM?B       O   O   O                                          SSS             SSS                                                      SSSSSSS                OOOOOOOO                    F       CCCCC      ",
+  "                 O    BBBBB                                           G       Z       G                                                       SSSSSSSS               ???????M                    F       CCCCC      ",
+  "                O                                                     G    OOO  OOO   G                                                       SSSSSSSSS                                          F       CCCCC      ",
+  "               O                                                      G   OO      OO  G      =========                                        SSSSSSSSSS                                         S       CCCCC      ",
+  "GGGGGGGGGGGGGGGGGGGGG                                                 G  OO        OO G                                                       GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGG                                                    OO          OO                                                         GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGG                                                     O B        B O                                                          GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGG                                                GGGGGGGGGGGGGGGGGGGGGG    =========                                          GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGG                                                 GGGGGGGGGGGGGGGGGGGGGG                                                        GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGG                                                 GGGGGGGGGGGGGGGGGGGGGG                                                        GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGG                                                 GGGGGGGGGGGGGGGGGGGGGG                                                        GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGG                                                 GGGGGGGGGGGGGGGGGGGGGG                                                        GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+];
+LEVEL_ENEMIES["1-3"] = [
+  {
+    "type": "parakoopa",
+    "col": 35,
+    "row": 17
+  },
+  {
+    "type": "parakoopa",
+    "col": 35,
+    "row": 12
+  },
+  {
+    "type": "goomba",
+    "col": 75,
+    "row": 34
+  },
+  {
+    "type": "goomba",
+    "col": 82,
+    "row": 34
+  },
+  {
+    "type": "parakoopa",
+    "col": 75,
+    "row": 7
+  },
+  {
+    "type": "parakoopa",
+    "col": 46,
+    "row": 12
+  },
+  {
+    "type": "parakoopa",
+    "col": 46,
+    "row": 17
+  },
+  {
+    "type": "parakoopa",
+    "col": 52,
+    "row": 17
+  },
+  {
+    "type": "parakoopa",
+    "col": 59,
+    "row": 17
+  },
+  {
+    "type": "parakoopa",
+    "col": 66,
+    "row": 17
+  },
+  {
+    "type": "parakoopa",
+    "col": 71,
+    "row": 17
+  },
+  {
+    "type": "parakoopa",
+    "col": 120,
+    "row": 6
+  },
+  {
+    "type": "parakoopa",
+    "col": 143,
+    "row": 6
+  },
+  {
+    "type": "goomba",
+    "col": 164,
+    "row": 31
+  },
+  {
+    "type": "koopa",
+    "col": 177,
+    "row": 31
+  }
+];
+let LEVEL_PLATFORMS = {};
+LEVEL_PLATFORMS["1-3"] = [
+  {
+    "x": 4440,
+    "y": 400,
+    "w": 120,
+    "h": 16,
+    "minX": 4240,
+    "maxX": 4680,
+    "speed": 2,
+    "dx": 0
+  },
+  {
+    "x": 5040,
+    "y": 400,
+    "w": 120,
+    "h": 16,
+    "minX": 4840,
+    "maxX": 5440,
+    "speed": 2,
+    "dx": 0
+  }
 ];
 
 const MAP_1_4 = [
@@ -396,6 +521,49 @@ const SECRET_1_2 = [
   "                                                                                                                                  XXXXXXXXX                                                                         ",
   "                                                                                                                                 XXXXXXXXXXX                                                                        ",
   "                                                                                                                                 XXXXXXXXXXX                                                                        ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    "
+];
+
+const SECRET_1_3 = [
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                              X                                                                                                                                     ",
+  "                                                                          XXXXXXXXX                                                                                                                                 ",
+  "                                                                        XXXXXXXXXXXXX                                                                                                                               ",
+  "                                                                       XXXXXXXXXXXXXXX                                                                                                                              ",
+  "                                                                       XXXXXXXXXXXXXXX                                                                                                                              ",
+  "                                                                       XXXXXXXXXXXXXXX                                                                                                                              ",
+  "                                                                       XXXXXXXXXXXXXXX                                                                                                                              ",
+  "                                                                      XXXXXXXXXXXXXXXXX                                                                                                                             ",
+  "                                                                      XXXXXXXXXXXXXXXXX                                                                                                                             ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
   "                                                                                                                                                                                                                    ",
   "                                                                                                                                                                                                                    "
 ];
