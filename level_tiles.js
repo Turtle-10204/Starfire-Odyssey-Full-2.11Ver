@@ -675,9 +675,11 @@ function drawMap(viewWorldW = width) {
         } else if (tile === 'C') {
           let isTop = (row === 0 || levelMap[row - 1][col] !== 'C');
           let isBottom = (row === levelMap.length - 1 || levelMap[row + 1][col] !== 'C');
+          let isAboveBottom = (row + 1 < levelMap.length && levelMap[row + 1][col] === 'C' &&
+                               (row + 2 === levelMap.length || levelMap[row + 2][col] !== 'C'));
           let isLeftEdge = (col === 0 || levelMap[row][col - 1] !== 'C');
           let isRightEdge = (col === levelMap[0].length - 1 || levelMap[row][col + 1] !== 'C');
-          let isCenterDoor = (row >= 11 && !isLeftEdge && !isRightEdge &&
+          let isCenterDoor = ((isBottom || isAboveBottom) && !isLeftEdge && !isRightEdge &&
                               col >= 2 && levelMap[row][col - 2] === 'C' &&
                               col + 2 < levelMap[0].length && levelMap[row][col + 2] === 'C');
 
