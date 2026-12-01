@@ -84,7 +84,7 @@ function updateBossAndFireballs(playerW, playerH, viewWorldW = width) {
   if (boss.falling) {
     boss.vy += gravity * 0.7;
     boss.y += boss.vy;
-    if (boss.y > 14 * TILE_SIZE) {
+    if (boss.y > (levelMap.length + 1) * TILE_SIZE) {
       boss.alive = false;
       bossFireballs = [];
     }
@@ -106,9 +106,11 @@ function updateBossAndFireballs(playerW, playerH, viewWorldW = width) {
       boss.lastJumpTime = millis();
     }
 
+    let groundRow = (boss.groundRow !== undefined) ? boss.groundRow : (levelMap.length - 4);
+    let bridgeSurfaceY = groundRow * TILE_SIZE;
     boss.vy += gravity * 0.65;
     boss.y += boss.vy;
-    let bridgeTopY = 11 * TILE_SIZE - boss.h / 2;
+    let bridgeTopY = bridgeSurfaceY - boss.h / 2;
     if (boss.y >= bridgeTopY) {
       boss.y = bridgeTopY;
       boss.vy = 0;
@@ -116,7 +118,7 @@ function updateBossAndFireballs(playerW, playerH, viewWorldW = width) {
 
     if (millis() - boss.lastFireTime > 1900) {
       let aimHigh = random() < 0.5;
-      let fireY = aimHigh ? (11 * TILE_SIZE - 68) : (11 * TILE_SIZE - 26);
+      let fireY = aimHigh ? (bridgeSurfaceY - 68) : (bridgeSurfaceY - 26);
       bossFireballs.push({
         x: boss.x - boss.w / 2,
         y: boss.y - 10,
