@@ -413,20 +413,28 @@ LEVEL_PLATFORMS["1-3"] = [
 
 const MAP_1_4 = [
   "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
-  "G                                                                                                                                                                                                                  G",
-  "G                                                                                                                                                                                                                  G",
-  "G                                                                                                                                                                                                                  G",
-  "G                                                                                                                                                                                                                  G",
-  "                OOO                                 BBBBBBBBBBB                                                                                                                                                    G",
-  "G                     ?                             B         B                                                                                                                                                    G",
-  "G                                                   B   ?M?   B                                                                                 BBBBBBBB                                                           G",
-  "G         B?MB                                      B         B                                                                                 B      B                                                           G",
-  "G                                                   BBBBBBBBBBB                                     GGGGGGGGGG                                  B   I  B                                       A                   G",
-  "G                                                                              GGG                  G        G                                                                                 S                   G",
-  "G                        S                                                                          G        G                                                         DDDDDDDDDDDDDDDDDDDDDDDDD     CCCCCCCC      G",
-  "G                       SS                                              E                           G        G                                                         G                       G     C      C      G",
-  "GGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGG",
-  "GGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGG"
+  "GZ                                                                                                                                    GG                                                                           G",
+  "G                                                                                                                                     GG                                                                           G",
+  "G==                                                                                                                                   GG                                                                           G",
+  "G                                                                                                                                     GG                                                                           G",
+  "G   =                                                                                                                                 GG                                                                           G",
+  "G                                                                                                                                     GG                                                                           G",
+  "G     =                                                                                                                               GG===GGGGG                                                                   G",
+  "G                                                                                                                                     GG   GGGGG                                                                   G",
+  "G                                                                                                                                     GG   GGGGGGG                                                                 G",
+  "G       =                                                                                                                             GG===GGGGGGG                                                                 G",
+  "G                                              BBBBB?????????BBBBB                                                                    GG   GGGGGGGGG                                                               G",
+  "G                                                                                              S      S     S                         GG   GGGGGGGGG                                                               G",
+  "G         =     OOO                                                                                                                   GG===GGGGGGGGGGG                                                             G",
+  "G                     ?               S                                    S                                          P               GG   GOOOOOGGGGG                                                             G",
+  "G                                     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG           P                             PP               GG   GOOOOOOOGGGGG                                                           G",
+  "G         B?MB                        GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG           P                            PPP               GG   GOZ OOOOOOGGG                                                           G",
+  "G                                     GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG           GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG               GG===GO  OOOOOOGGGGG                                     A                   G",
+  "G                        S                GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG          ===   GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG                     GOOOOOOOOOOOOO                                      S                   G",
+  "G                       SS            OOOOOOOOOOOOOOOOOOZ OOOOOOOOOOOOOOOOOO             GGGGGGGGGGGGGGGGGGGGGGGGGGGG                      GOOOOOOOOOOOOO              DDDDDDDDDDDDDDDDDDDDDDDDD     CCCCCCCC      G",
+  "G                      SSS                                                   ==           GGGGGGGGGGGGGGGGGGGGGGGGGG                       GOOOOOOOOOOOOO              G                       G     C      C      G",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGG",
+  "GGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGLLLLLLLLLLLLLLLLLLLLLLLGGGGGGGGGGGGGGGGGGGGG"
 ];
 
 let levelMap = [];
@@ -566,4 +574,187 @@ const SECRET_1_3 = [
   "                                                                                                                                                                                                                    ",
   "                                                                                                                                                                                                                    ",
   "                                                                                                                                                                                                                    "
+];
+
+
+const SECRET_1_4 = [
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                            XXXXX                                                                   ",
+  "                                                                                                                                            XXXXXXX                                                                 ",
+  "                                                                                                                                            XXXXXXXXX                                                               ",
+  "                                                                                                                                            XXXXXXXXX                                                               ",
+  "                                      XXXX                              XXXX                                                                XXXXXXXXXXXXXX                                                          ",
+  "                                      XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX                                                                XXXXXXXXXXXXXX                                                          ",
+  "                                      XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX                                                                XXXXXXXXXXXXXX                                                          ",
+  "                                                                                                                                                                                                                    ",
+  "                                                                                                                                                                                                                    "
+];
+LEVEL_ENEMIES["1-4"] = [
+  {
+    "type": "goomba",
+    "col": 50,
+    "row": 14
+  },
+  {
+    "type": "goomba",
+    "col": 55,
+    "row": 14
+  },
+  {
+    "type": "koopa",
+    "col": 60,
+    "row": 14
+  },
+  {
+    "type": "koopa",
+    "col": 45,
+    "row": 14
+  },
+  {
+    "type": "parakoopa",
+    "col": 82,
+    "row": 12
+  },
+  {
+    "type": "parakoopa",
+    "col": 86,
+    "row": 12
+  },
+  {
+    "type": "goomba",
+    "col": 95,
+    "row": 16
+  },
+  {
+    "type": "goomba",
+    "col": 97,
+    "row": 16
+  },
+  {
+    "type": "goomba",
+    "col": 99,
+    "row": 16
+  },
+  {
+    "type": "goomba",
+    "col": 101,
+    "row": 16
+  },
+  {
+    "type": "goomba",
+    "col": 103,
+    "row": 16
+  },
+  {
+    "type": "goomba",
+    "col": 105,
+    "row": 16
+  },
+  {
+    "type": "goomba",
+    "col": 107,
+    "row": 16
+  },
+  {
+    "type": "goomba",
+    "col": 109,
+    "row": 16
+  },
+  {
+    "type": "goomba",
+    "col": 137,
+    "row": 16
+  },
+  {
+    "type": "goomba",
+    "col": 137,
+    "row": 9
+  }
+];
+
+LEVEL_PLATFORMS["1-4"] = [
+  {
+    "x": 1200,
+    "y": 640,
+    "w": 120,
+    "h": 16,
+    "minX": 1120,
+    "maxX": 1360,
+    "speed": 2,
+    "dx": 0
+  }
+];
+
+
+let LEVEL_FIREBARS = {};
+LEVEL_FIREBARS["1-4"] = [
+  {
+    "cx": 1540,
+    "cy": 580,
+    "angle": 0,
+    "speed": 0.032,
+    "count": 6,
+    "spacing": 20
+  },
+  {
+    "cx": 3020,
+    "cy": 580,
+    "angle": 0,
+    "speed": 0.032,
+    "count": 10,
+    "spacing": 20
+  },
+  {
+    "cx": 1540,
+    "cy": 580,
+    "angle": 0,
+    "speed": 0.032,
+    "count": 10,
+    "spacing": 20
+  },
+  {
+    "cx": 3820,
+    "cy": 500,
+    "angle": 0,
+    "speed": 0.032,
+    "count": 9,
+    "spacing": 20
+  },
+  {
+    "cx": 4100,
+    "cy": 500,
+    "angle": 0,
+    "speed": 0.032,
+    "count": 6,
+    "spacing": 20
+  },
+  {
+    "cx": 4340,
+    "cy": 500,
+    "angle": 0,
+    "speed": 0.032,
+    "count": 9,
+    "spacing": 20
+  },
+  {
+    "cx": 4100,
+    "cy": 500,
+    "angle": 0,
+    "speed": 0.032,
+    "count": 9,
+    "spacing": 20
+  }
 ];
