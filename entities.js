@@ -2,6 +2,22 @@
 // entities.js — 敵人、道具、金幣、浮動文字的生成/更新/繪製。
 // =====================================================================
 
+function checkOneWayPlatformLandingForEnemy(en, prevBottom) {
+  if (typeof oneWayPlatforms === "undefined" || !Array.isArray(oneWayPlatforms)) return false;
+  let currBottom = en.y + en.h / 2;
+  let halfW = en.w / 2 - 2;
+  for (let plat of oneWayPlatforms) {
+    if (en.x + halfW > plat.x && en.x - halfW < plat.x + plat.w) {
+      if (prevBottom <= plat.y + 6 && currBottom >= plat.y) {
+        en.y = plat.y - en.h / 2;
+        en.vy = 0;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // 連續擊倒獎勵表：第 1~7 隻依序給予 200 ~ 8000 分，第 8 隻起（含之後每一隻）直接獎勵 1UP（無 10000 分）
 const COMBO_SCORE_STEPS = [200, 400, 800, 1000, 2000, 4000, 8000];
 let airStompCombo = 0; // 空中連續踩踏擊倒數（雙腳落地時歸零；踢龜殼不算）
@@ -192,10 +208,13 @@ function updateEnemies(playerW, playerH, viewWorldW = width) {
           en.y = nextY;
         }
       } else {
-        // 暈眩時受重力落到地面上
+        // 暈眩時受重力落到地面或單向平台上
+        let prevBottom = en.y + en.h / 2;
         en.vy += gravity * 0.6;
         en.y += en.vy;
-        if (checkCollision(en.x, en.y, en.w, en.h) && en.vy >= 0) {
+        if (en.vy >= 0 && checkOneWayPlatformLandingForEnemy(en, prevBottom)) {
+          // 已站在單向平台上
+        } else if (checkCollision(en.x, en.y, en.w, en.h) && en.vy >= 0) {
           let guard = 0;
           while (checkCollision(en.x, en.y, en.w, en.h) && guard < 60) {
             en.y -= 1;
@@ -219,6 +238,22 @@ function updateEnemies(playerW, playerH, viewWorldW = width) {
           if (en.type === "shell" && en.shellMoving) {
             playSFX("stomp");
           }
+        }
+      }
+
+      let prevBottom = en.y + en.h / 2;
+      en.vy += gravity * 0.6;
+      en.y += en.vy;
+      if (en.vy >= 0 && checkOneWayPlatformLandingForEnemy(en, prevBottom)) {
+        // 已站在單向平台上
+      } else if (checkCollision(en.x, en.y, en.w, en.h)) {
+        if (en.vy >= 0) {
+          let guard = 0;
+          while (checkCollision(en.x, en.y, en.w, en.h) && guard < 60) {
+            en.y -= 1;
+            guard++;
+          }
+          en.vy = 0;
         }
       }
 
