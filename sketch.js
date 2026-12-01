@@ -212,7 +212,6 @@ function drawDeathAnimation() {
   drawMovingPlatforms();
   drawEnemies();
   if (currentLevel === 4) {
-    drawFireBars();
     drawBossAndFireballs();
   }
   if (currentWorld === 2 && currentLevel === 5) {
@@ -251,6 +250,10 @@ function drawDeathAnimation() {
 
   if (typeof drawSecretWallLayer === "function") {
     drawSecretWallLayer(viewWorldW, viewWorldH);
+  }
+
+  if (currentLevel === 4) {
+    drawFireBars();
   }
 
   pop();
@@ -585,8 +588,8 @@ function updatePlayerPhysicsAndInput(viewWorldW) {
     } else {
       if (millis() - stateTimer > 1500) {
         // 通關後清除本關所有檢查點（含秘室檢查點）
-     if (typeof resetAllCheckpoints === "function") resetAllCheckpoints();
-     if (typeof commitStageStarCoins === "function") commitStageStarCoins();
+        if (typeof resetAllCheckpoints === "function") resetAllCheckpoints();
+        if (typeof commitStageStarCoins === "function") commitStageStarCoins();
 
         let curId = `${currentWorld}-${currentLevel}`;
         let node = mapNodesData[curId];
@@ -1232,7 +1235,6 @@ function draw() {
     }
     drawEnemies();
     if (currentLevel === 4) {
-      drawFireBars();
       drawBossAndFireballs();
     }
 
@@ -1264,6 +1266,10 @@ function draw() {
 
     if (typeof drawSecretWallLayer === "function") {
       drawSecretWallLayer(viewWorldW, viewWorldH);
+    }
+
+    if (currentLevel === 4) {
+      drawFireBars();
     }
 
     pop();
@@ -1584,7 +1590,6 @@ function draw() {
   drawMovingPlatforms();
   drawEnemies();
   if (currentLevel === 4) {
-    drawFireBars();
     drawBossAndFireballs();
   }
   if (currentWorld === 2 && currentLevel === 5) {
@@ -1752,6 +1757,11 @@ function draw() {
   // 繪製前景可穿越假牆圖層 ('X')，含最外層向內半弧形缺口與玩家中心 6 格圓形透視遮罩
   if (typeof drawSecretWallLayer === "function") {
     drawSecretWallLayer(viewWorldW, viewWorldH);
+  }
+
+  // 讓旋轉火棒顯示在假牆最上層，不被假牆吃掉
+  if (currentLevel === 4) {
+    drawFireBars();
   }
 
   if (currentWorld === 2 && currentLevel === 4) {
