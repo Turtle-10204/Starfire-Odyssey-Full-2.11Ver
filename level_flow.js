@@ -299,12 +299,21 @@ function startLevel(levelNum, resetRunStats, keepPowerup = false) {
   } 
   else {
     is2_1SubSecret = false;
-    let stageKey = "1-" + levelNum;
+    let stageKey = `1-${levelNum}`;
+    let hasCustomPlatforms = (
+      typeof LEVEL_PLATFORMS !== "undefined" &&
+      Array.isArray(LEVEL_PLATFORMS[stageKey]) &&
+      LEVEL_PLATFORMS[stageKey].length > 0
+    );
+
     if (levelNum === 1) {
       is1_2Intro = false;
       let sec1 = (typeof SECRET_1_1 !== "undefined") ? SECRET_1_1 : (typeof MAP_1_1_SECRET !== "undefined" ? MAP_1_1_SECRET : null);
       loadLevelMap(MAP_1_1, sec1);
       spawnLevelEnemies(1);
+      if (hasCustomPlatforms) {
+        movingPlatforms = LEVEL_PLATFORMS[stageKey].map(pl => ({ ...pl, dx: 0, _heightAdjustedForExpandedMap: true }));
+      }
     } else if (levelNum === 2) {
       is1_2Intro = true;
       loadLevelMap(MAP_1_2_INTRO);
@@ -313,83 +322,52 @@ function startLevel(levelNum, resetRunStats, keepPowerup = false) {
       let sec3 = (typeof SECRET_1_3 !== "undefined") ? SECRET_1_3 : (typeof MAP_1_3_SECRET !== "undefined" ? MAP_1_3_SECRET : null);
       loadLevelMap(MAP_1_3, sec3);
       spawnLevelEnemies(3);
+      if (hasCustomPlatforms) {
+        movingPlatforms = LEVEL_PLATFORMS[stageKey].map(pl => ({ ...pl, dx: 0, _heightAdjustedForExpandedMap: true }));
+      } else {
+        let rowOffset = max(0, levelMap.length - 15);
+        movingPlatforms = [
+          { x: 102 * TILE_SIZE, y: (10 + rowOffset) * TILE_SIZE, w: 3 * TILE_SIZE, h: 16, minX: 100 * TILE_SIZE, maxX: 112 * TILE_SIZE, speed: 2.2, dx: 0 },
+          { x: 122 * TILE_SIZE, y: (8 + rowOffset) * TILE_SIZE,  w: 3 * TILE_SIZE, h: 16, minX: 118 * TILE_SIZE, maxX: 132 * TILE_SIZE, speed: -2.5, dx: 0 }
+        ];
+      }
     } else {
       is1_2Intro = false;
       let sec4 = (typeof SECRET_1_4 !== "undefined") ? SECRET_1_4 : (typeof MAP_1_4_SECRET !== "undefined" ? MAP_1_4_SECRET : null);
       loadLevelMap(MAP_1_4, sec4);
       spawnLevelEnemies(4);
 
-      if (typeof LEVEL_FIREBARS !== "undefined" && Array.isArray(LEVEL_FIREBARS[stageKey])) {
-        fireBars = LEVEL_FIREBARS[stageKey].map(fb => ({ ...fb }));
+      if (hasCustomPlatforms) {
+        movingPlatforms = LEVEL_PLATFORMS[stageKey].map(pl => ({ ...pl, dx: 0, _heightAdjustedForExpandedMap: true }));
       } else {
-        let rOff = max(0, levelMap.length - 15);
-        fireBars = [
-          { cx: 43 * TILE_SIZE + 20, cy: (12 + rOff) * TILE_SIZE + 20, angle: 0, speed: 0.032, count: 6, spacing: 20 },
-          { cx: 72 * TILE_SIZE + 20, cy: (12 + rOff) * TILE_SIZE + 20, angle: PI, speed: -0.035, count: 6, spacing: 20 },
-          { cx: 105 * TILE_SIZE + 20, cy: (9 + rOff) * TILE_SIZE + 20, angle: HALF_PI, speed: 0.038, count: 6, spacing: 20 }
+        movingPlatforms = [
+          { x: 122 * TILE_SIZE, y: 11 * TILE_SIZE, w: 3 * TILE_SIZE, h: 16, minX: 121 * TILE_SIZE, maxX: 135 * TILE_SIZE, speed: 2.4, dx: 0 }
         ];
       }
 
-      if (typeof LEVEL_BOSS !== "undefined" && LEVEL_BOSS[stageKey]) {
-        let bd = LEVEL_BOSS[stageKey];
-        let bCol = bd.col !== undefined ? bd.col : 185;
-        let bRow = bd.row !== undefined ? bd.row : (levelMap.length - 4);
-        let minC = bd.minCol !== undefined ? bd.minCol : max(0, bCol - 12);
-        let maxC = bd.maxCol !== undefined ? bd.maxCol : min(levelMap[0].length - 1, bCol + 5);
-        boss = {
-          x: bCol * TILE_SIZE + 20,
-          y: bRow * TILE_SIZE - 42,
-          groundRow: bRow,
-          w: 64,
-          h: 84,
-          vx: bd.vx !== undefined ? bd.vx : -1.6,
-          vy: 0,
-          minX: minC * TILE_SIZE,
-          maxX: maxC * TILE_SIZE,
-          hp: bd.hp !== undefined ? bd.hp : 12,
-          maxHp: bd.hp !== undefined ? bd.hp : 12,
-          alive: true,
-          falling: false,
-          flashTimer: 0,
-          lastFireTime: millis(),
-          lastJumpTime: millis()
-        };
-      } else {
-        let bridgeRow = levelMap.length - 4;
-        boss = {
-          x: 185 * TILE_SIZE,
-          y: bridgeRow * TILE_SIZE - 42,
-          groundRow: bridgeRow,
-          w: 64,
-          h: 84,
-          vx: -1.6,
-          vy: 0,
-          minX: 173 * TILE_SIZE,
-          maxX: 190 * TILE_SIZE,
-          hp: 12,
-          maxHp: 12,
-          alive: true,
-          falling: false,
-          flashTimer: 0,
-          lastFireTime: millis(),
-          lastJumpTime: millis()
-        };
-      }
-    }
+      fireBars = [
+        { cx: 43 * TILE_SIZE + 20, cy: 12 * TILE_SIZE + 20, angle: 0, speed: 0.032, count: 6, spacing: 20 },
+        { cx: 72 * TILE_SIZE + 20, cy: 12 * TILE_SIZE + 20, angle: PI, speed: -0.035, count: 6, spacing: 20 },
+        { cx: 105 * TILE_SIZE + 20, cy: 9 * TILE_SIZE + 20, angle: HALF_PI, speed: 0.038, count: 6, spacing: 20 }
+      ];
 
-    if (typeof LEVEL_PLATFORMS !== "undefined" && Array.isArray(LEVEL_PLATFORMS[stageKey])) {
-      movingPlatforms = LEVEL_PLATFORMS[stageKey].map(pl => ({ ...pl }));
-    } else if (levelNum === 3) {
-      let rowOffset = max(0, levelMap.length - 15);
-      movingPlatforms = [
-        { x: 102 * TILE_SIZE, y: (10 + rowOffset) * TILE_SIZE, w: 3 * TILE_SIZE, h: 16, minX: 100 * TILE_SIZE, maxX: 112 * TILE_SIZE, speed: 2.2, dx: 0 },
-        { x: 122 * TILE_SIZE, y: (8 + rowOffset) * TILE_SIZE,  w: 3 * TILE_SIZE, h: 16, minX: 118 * TILE_SIZE, maxX: 132 * TILE_SIZE, speed: -2.5, dx: 0 }
-      ];
-    } else if (levelNum === 4) {
-      let rowOffset = max(0, levelMap.length - 15);
-      movingPlatforms = [
-        { x: 122 * TILE_SIZE, y: (11 + rowOffset) * TILE_SIZE, w: 3 * TILE_SIZE, h: 16, minX: 121 * TILE_SIZE, maxX: 135 * TILE_SIZE, speed: 2.4, dx: 0 }
-      ];
+      boss = {
+        x: 185 * TILE_SIZE,
+        y: 11 * TILE_SIZE - 42,
+        w: 64,
+        h: 84,
+        vx: -1.6,
+        vy: 0,
+        minX: 173 * TILE_SIZE,
+        maxX: 190 * TILE_SIZE,
+        hp: 12,
+        maxHp: 12,
+        alive: true,
+        falling: false,
+        flashTimer: 0,
+        lastFireTime: millis(),
+        lastJumpTime: millis()
+      };
     }
   }
 
