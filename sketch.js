@@ -1014,69 +1014,67 @@ function updatePlayerPhysicsAndInput(viewWorldW) {
           }
         }
         if (levelMap[footRow][pCol] === 'Q') {
-          let getColSandTopY = (colIdx) => {
-            if (colIdx < 0 || colIdx >= levelMap[0].length) return (footRow + 1) * TILE_SIZE;
-            for (let rr = 0; rr < levelMap.length; rr++) {
-              if (levelMap[rr][colIdx] === 'Q') {
-                let b = rr;
-                while (b + 1 < levelMap.length && levelMap[b + 1][colIdx] === 'Q') b++;
-                if (b >= 10) return rr * TILE_SIZE;
-              }
-            }
-            return (footRow + 1) * TILE_SIZE;
-          };
-
-          let yL = getColSandTopY(pCol - 1);
-          let yC = getColSandTopY(pCol);
-          let yR = getColSandTopY(pCol + 1);
-          let smoothC = yL * 0.25 + yC * 0.5 + yR * 0.25;
-          let localRatio = constrain((characterX - pCol * TILE_SIZE) / TILE_SIZE, 0, 1);
-          let sandSurfaceY = (localRatio < 0.5)
-            ? lerp((yL + smoothC) * 0.5, smoothC, localRatio * 2)
-            : lerp(smoothC, (smoothC + yR) * 0.5, (localRatio - 0.5) * 2);
-
+          // 判斷是否為「流沙最上層表面」（正上方不是另一格流沙 'Q'，排除垂直流沙瀑布）
+          let aboveTile = (footRow > 0 && levelMap[footRow - 1]) ? levelMap[footRow - 1][pCol] : ' ';
+          let isSandSurface = (aboveTile !== 'Q');
+          let sandTopY = footRow * TILE_SIZE;
           let feetY = characterY + currentHitboxH / 2;
-          if (feetY >= sandSurfaceY - 2) {
-            if (powerLevel === 3 && powerType === "chrono") {
-              if (velocityY >= 0) {
-                velocityY = 0;
-                characterY = sandSurfaceY - currentHitboxH / 2;
-                isOnGround = true;
-              }
-            } else {
-              if (velocityY > 0.42) velocityY = 0.42;
-              isOnGround = true;
-              isActionLocked = false;
+          // 只有在流沙表層、腳底貼近表面（誤差 <= 12px）、由上往下踩到，且沒有按「蹲下/下鍵」主動潛入時，才托住角色
+          let canWalkOnSand = (
+            powerLevel === 3 &&
+            powerType === "chrono" &&
+            isSandSurface &&
+            !inputDown &&
+            velocityY >= 0 &&
+            feetY >= sandTopY - 1 &&
+            feetY <= sandTopY + 12
+          );
 
-              if (keyIsDown(UP_ARROW) || keyIsDown(87) || keyIsDown(32)) {
-                characterY -= 12;
-                velocityY = -10.5;
-                isOnGround = false;
-                playSFX("jump");
-              } else if (frameCount % 22 === 0) {
-                floatingTexts.push({ text: "流沙！連跳脫困", x: characterX - 35, y: characterY - 35, vy: -0.8, life: 25 });
-              }
-            }
+          if (canWalkOnSand) {
+            velocityY = 0;
+            characterY = sandTopY - currentHitboxH / 2 - 0.1;
+            isOnGround = true;
+            isGliding = false;
+            isActionLocked = false;
+            isShortJump = false;
+            featherFlapsLeft = 2;
+          } else {
+            // 垂直流沙瀑布、非時光狀態，或按住下鍵主動潛入時：套用流沙緩慢下沉阻力，絕不卡在瀑布頂端
+            if (velocityY > 0.65) velocityY = 0.65;
+            isOnGround = true;
+            isActionLocked = false;
+            isGliding = false;
           }
         }
       }
 
-      if (bodyRow >= 0 && bodyRow < levelMap.length && pCol >= 0 && pCol < levelMap[0].length) {
-        if (levelMap[bodyRow][pCol] === 'K') {
-          if (starTimer > 0 || (powerLevel === 3 && powerType === "cactus" && isCrouching)) {
-            levelMap[bodyRow][pCol] = ' ';
-            spawnBrickParticles(pCol * TILE_SIZE + 20, bodyRow * TILE_SIZE + 20);
-            playSFX("brick");
-            score += 200;
-          } else {
-            takeDamage();
-            return { aborted: true };
+      let checkRows = (footRow !== bodyRow) ? [bodyRow, footRow] : [bodyRow];
+      for (let rCheck of checkRows) {
+        if (rCheck >= 0 && rCheck < levelMap.length && pCol >= 0 && pCol < levelMap[0].length) {
+          if (levelMap[rCheck][pCol] === 'K') {
+            if (starTimer > 0 || (powerLevel === 3 && powerType === "cactus" && isCrouching)) {
+              levelMap[rCheck][pCol] = ' ';
+              spawnBrickParticles(pCol * TILE_SIZE + 20, rCheck * TILE_SIZE + 20);
+              playSFX("brick");
+              score += 200;
+            } else if (invincibleTimer <= 0) {
+              takeDamage();
+              if (gameState === "DYING_ANIMATION") {
+                drawDeathAnimation();
+                return { aborted: true };
+              }
+              // 踩到仙人掌給予向上小彈開，避免無敵結束後仍原地卡在刺上連續扣血
+              velocityY = -8.5;
+              isOnGround = false;
+              break;
+            }
           }
         }
       }
     }
     if (gameState === "PLAYING" && checkLavaHazard(characterX, characterY, currentHitboxW, currentHitboxH)) {
       handlePlayerDeath();
+      if (gameState === "DYING_ANIMATION") drawDeathAnimation();
       return { aborted: true };
     }
   }
