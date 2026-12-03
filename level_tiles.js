@@ -134,7 +134,6 @@ function drawMovingPlatforms() {
       endShape();
       drawingContext.setLineDash([]);
 
-      // 兩端小圓點（對齊編輯器青藍小圓點）
       for (let pt of points) {
         fill("#38BDF8");
         stroke("#0F172A");
@@ -333,7 +332,7 @@ function checkFlagpole(cx, cy, cw, ch) {
           }
         }
 
-        // 2. 偵測 2-1 隱藏高空秘密終點旗杆 ('H'，僅在 currentWorld === 2 時)
+        // 2. 偵測 World 2 秘密終點旗杆 ('H')
         if (currentWorld === 2 && levelMap[r][c] === 'H') {
           isSecretClear = true;
           playSFX("1up");
@@ -369,16 +368,17 @@ function checkFlagpole(cx, cy, cw, ch) {
   }
   if (flagCol === -1 || gameState !== "PLAYING") return;
 
+  const isFlagTile = (t) => (t === '|' || t === 'F' || (currentWorld === 2 && t === 'H'));
   let topFlagRow = 3;
   let bottomFlagRow = 11;
   for (let r = 0; r < levelMap.length; r++) {
-    if (levelMap[r][flagCol] === '|' || levelMap[r][flagCol] === 'F') {
+    if (isFlagTile(levelMap[r][flagCol])) {
       topFlagRow = r;
       break;
     }
   }
   for (let r = topFlagRow; r < levelMap.length; r++) {
-    if (levelMap[r][flagCol] === '|' || levelMap[r][flagCol] === 'F') {
+    if (isFlagTile(levelMap[r][flagCol])) {
       bottomFlagRow = r;
     }
   }
@@ -388,13 +388,17 @@ function checkFlagpole(cx, cy, cw, ch) {
 
   let flagX = flagCol * TILE_SIZE + TILE_SIZE / 2;
   if (cx + cw / 2 >= flagX - 6) {
+    let isRedSecretFlag = (currentWorld === 2 && levelMap[topFlagRow] && levelMap[topFlagRow][flagCol] === 'H');
+    if (isRedSecretFlag) {
+      isSecretClear = true;
+    }
     characterX = flagX;
     velocityY = 0;
     isGliding = false;
     isAttacking = false;
     isCrouching = false;
     gameState = "FLAG_SLIDE";
-    playSFX("clear");
+    playSFX(isRedSecretFlag ? "1up" : "clear");
 
     // 改用相對於旗桿頂端 (topFlagRow) 的格數差計算評分，
     // 無論地圖增加多少列（15 列或 25+ 列），抓到旗桿最頂端都能穩定拿到 10000 分 + 1UP！
@@ -404,7 +408,7 @@ function checkFlagpole(cx, cy, cw, ch) {
     let normalizedRel = (relRow / poleSpanRows) * 8; // 標準化到 8 格高旗桿刻度
 
     let earnedPoints = 200;
-    if (relRow <= 0 || normalizedRel <= 0.35) {
+    if (isRedSecretFlag || relRow <= 0 || normalizedRel <= 0.35) {
       earnedPoints = 10000;
       triggerOneUp(flagX + 25, cy - 30);
     } else if (normalizedRel <= 1.35) {
@@ -426,11 +430,12 @@ function checkFlagpole(cx, cy, cw, ch) {
     score += earnedPoints;
 
     floatingTexts.push({
-      text: "+" + earnedPoints,
+      text: (isRedSecretFlag ? "SECRET GOAL! +" : "+") + earnedPoints,
       x: flagX + 25,
       y: cy,
       vy: -1.5,
-      life: 120 
+      life: 120,
+      isOneUp: isRedSecretFlag
     });
 
     let minCastleCol = 9999;
@@ -495,6 +500,75 @@ function drawPipesOnly() {
     }
   }
   pop();
+}
+
+// 第二大關：天然無接縫沙漠層岩／砂岩材質（消除樂高積木格線感）
+function drawWorld2SandstoneTile(pg, col, row, x, y, hasTopCover, isStepTile = false) {
+  pg.push();
+  pg.noStroke();
+
+  // 1. 基底暖沙岩色（無外框線，格與格完全無縫融接）
+  pg.fill(isStepTile ? "#C9935B" : "#D8A46F");
+  pg.rect(x, y, TILE_SIZE + 0.6, TILE_SIZE + 0.6);
+
+  // 2. 根據座標產生固定不閃爍的天然風化紋理（每格紋路不同，不重複）
+  let hash = ((col * 73856093) ^ (row * 19349663)) >>> 0;
+  let variant = hash % 4;
+
+  // 橫向沉積岩層色帶（跨格連貫感）
+  pg.fill("rgba(181, 121, 68, 0.32)");
+  let bandY1 = 8 + (row % 3) * 4;
+  let bandY2 = 24 + ((row + 1) % 3) * 3;
+  pg.rect(x, y + bandY1, TILE_SIZE + 0.5, 4);
+  pg.rect(x, y + bandY2, TILE_SIZE + 0.5, 3);
+
+  // 3. 風化凹痕與小砂礫（取代原本像樂高凸點的圓角方塊）
+  pg.fill("rgba(138, 86, 44, 0.42)");
+  if (variant === 0) {
+    pg.ellipse(x + 12, y + 16, 10, 3.5);
+    pg.ellipse(x + 30, y + 31, 7, 2.5);
+  } else if (variant === 1) {
+    pg.ellipse(x + 26, y + 14, 11, 3);
+    pg.ellipse(x + 10, y + 29, 8, 3);
+  } else if (variant === 2) {
+    pg.ellipse(x + 18, y + 21, 13, 3.2);
+    pg.fill("rgba(247, 224, 188, 0.45)");
+    pg.ellipse(x + 8, y + 11, 5, 2);
+  } else {
+    pg.ellipse(x + 9, y + 18, 7, 2.8);
+    pg.ellipse(x + 28, y + 27, 10, 3.2);
+  }
+
+  // 4. 細微風化裂紋線
+  pg.stroke("rgba(122, 74, 36, 0.35)");
+  pg.strokeWeight(1.2);
+  if (variant % 2 === 0) {
+    pg.line(x + 6, y + 22, x + 16, y + 24);
+    pg.line(x + 16, y + 24, x + 21, y + 22);
+  } else {
+    pg.line(x + 20, y + 13, x + 31, y + 15);
+  }
+  pg.noStroke();
+
+  // 5. 若頂部暴露在空氣中（上方沒有其他實心方塊或假牆蓋住），鋪一層柔軟亮沙頂層
+  if (!hasTopCover) {
+    pg.fill(isStepTile ? "#E6BE8A" : "#F3D5A5");
+    pg.rect(x, y, TILE_SIZE + 0.5, 7);
+    pg.beginShape();
+    pg.vertex(x, y + 6);
+    for (let s = 0; s <= 4; s++) {
+      let sx = x + (s / 4) * TILE_SIZE;
+      let sy = y + 7 + Math.sin((col + s / 4) * 2.1) * 2;
+      pg.vertex(sx, sy);
+    }
+    pg.vertex(x + TILE_SIZE, y + 6);
+    pg.endShape(pg.CLOSE);
+
+    pg.fill("#FFF1D6");
+    pg.rect(x, y, TILE_SIZE + 0.5, 2);
+  }
+
+  pg.pop();
 }
 
 // 繪製「無頂部草皮」的純泥土／地下岩石方塊（從貼圖 50% 以下裁取，完全避開草皮鋸齒尖端的綠色像素）
@@ -587,13 +661,12 @@ function drawMap(viewWorldW = width) {
           continue;
         }
         if (currentWorld === 2 && (tile === 'G' || tile === 'S')) {
-          stroke("#9C6644");
-          strokeWeight(2);
-          fill(tile === 'G' ? "#E6CCB2" : "#DDB892");
-          rect(tileX, tileY, TILE_SIZE, TILE_SIZE, 3);
-          noStroke();
-          fill("#B08968");
-          rect(tileX + 6, tileY + 6, 10, 6, 2);
+          let aboveTile = (row > 0 && levelMap[row - 1]) ? levelMap[row - 1][col] : ' ';
+          let aboveSecret = (row > 0 && typeof secretWallMap !== "undefined" && Array.isArray(secretWallMap) && secretWallMap[row - 1])
+            ? secretWallMap[row - 1][col]
+            : ' ';
+          let hasCoverAbove = isSolidTileForSecretEdge(aboveTile) || aboveTile === 'Q' || aboveSecret === 'X';
+          drawWorld2SandstoneTile(window, col, row, tileX, tileY, hasCoverAbove, tile === 'S');
           continue;
         }
         if (tile === 'G') {
@@ -728,13 +801,18 @@ function drawMap(viewWorldW = width) {
         } else if (tile === 'C') {
           let isTop = (row === 0 || levelMap[row - 1][col] !== 'C');
           let isBottom = (row === levelMap.length - 1 || levelMap[row + 1][col] !== 'C');
-          let isAboveBottom = (row + 1 < levelMap.length && levelMap[row + 1][col] === 'C' &&
-                               (row + 2 === levelMap.length || levelMap[row + 2][col] !== 'C'));
           let isLeftEdge = (col === 0 || levelMap[row][col - 1] !== 'C');
           let isRightEdge = (col === levelMap[0].length - 1 || levelMap[row][col + 1] !== 'C');
-          let isCenterDoor = ((isBottom || isAboveBottom) && !isLeftEdge && !isRightEdge &&
-                              col >= 2 && levelMap[row][col - 2] === 'C' &&
-                              col + 2 < levelMap[0].length && levelMap[row][col + 2] === 'C');
+
+          // 找出同一列連續 'C' 的左右邊界，僅在整座城堡「最底層 (isBottom)」的水平正中央畫唯一一扇大拱門，
+          // 徹底避免上下兩層 'C' 各畫一扇門造成一上一下雙拱門重疊
+          let leftC = col;
+          while (leftC > 0 && levelMap[row][leftC - 1] === 'C') leftC--;
+          let rightC = col;
+          while (rightC + 1 < levelMap[0].length && levelMap[row][rightC + 1] === 'C') rightC++;
+          let castleWidth = rightC - leftC + 1;
+          let centerDoorCol = Math.floor((leftC + rightC) / 2);
+          let isCenterDoor = (isBottom && !isTop && castleWidth >= 3 && col === centerDoorCol);
 
           let isW2 = (currentWorld === 2);
           let isSecretCastle = (isW2 && typeof is2_1SubSecret !== "undefined" && is2_1SubSecret);
@@ -773,105 +851,40 @@ function drawMap(viewWorldW = width) {
   let startC = max(0, floor(cameraX / TILE_SIZE) - 2);
   let endC = min(levelMap[0].length - 1, ceil((cameraX + viewWorldW) / TILE_SIZE) + 2);
 
-  let moundTopY = {};
-  let moundBotY = {};
-  let hasCeilingPour = {};
-
-  for (let col = startC; col <= endC; col++) {
-    let r = 0;
-    while (r < levelMap.length) {
-      if (levelMap[r][col] === 'Q') {
-        let topR = r;
-        while (r + 1 < levelMap.length && levelMap[r + 1][col] === 'Q') r++;
-        let botR = r;
-        if (botR >= 10) {
-          moundTopY[col] = topR * TILE_SIZE;
-          moundBotY[col] = (botR + 1) * TILE_SIZE;
-          if (topR <= 2) hasCeilingPour[col] = true;
-        }
-      }
-      r++;
-    }
-  }
-
-  for (let pass = 0; pass < 2; pass++) {
-    let nextTop = {};
-    for (let cStr in moundTopY) {
-      let c = int(cStr);
-      if (hasCeilingPour[c]) {
-        nextTop[c] = moundTopY[c];
-        continue;
-      }
-      let cur = moundTopY[c];
-      let l = (moundTopY[c - 1] !== undefined) ? moundTopY[c - 1] : cur + TILE_SIZE * 0.55;
-      let r = (moundTopY[c + 1] !== undefined) ? moundTopY[c + 1] : cur + TILE_SIZE * 0.55;
-      nextTop[c] = l * 0.25 + cur * 0.5 + r * 0.25;
-    }
-    moundTopY = nextTop;
-  }
-
   noStroke();
-  let c = startC;
-  while (c <= endC) {
-    if (moundTopY[c] !== undefined) {
-      let runStart = c;
-      while (c + 1 <= endC && moundTopY[c + 1] !== undefined) c++;
-      let runEnd = c;
+  for (let col = startC; col <= endC; col++) {
+    for (let row = 0; row < levelMap.length; row++) {
+      if (levelMap[row][col] !== 'Q') continue;
 
-      let maxBotY = 0;
-      for (let sc = runStart; sc <= runEnd; sc++) {
-        maxBotY = max(maxBotY, moundBotY[sc]);
-      }
+      let tileX = col * TILE_SIZE;
+      let tileY = row * TILE_SIZE;
+      let isTopSand = (row === 0 || levelMap[row - 1][col] !== 'Q');
 
-      let checkRowL = constrain(floor(moundTopY[runStart] / TILE_SIZE), 0, levelMap.length - 1);
-      let checkRowR = constrain(floor(moundTopY[runEnd] / TILE_SIZE), 0, levelMap.length - 1);
-      let leftWall = (runStart > 0 && levelMap[checkRowL][runStart - 1] !== ' ' && levelMap[checkRowL][runStart - 1] !== 'Q');
-      let rightWall = (runEnd + 1 < levelMap[0].length && levelMap[checkRowR][runEnd + 1] !== ' ' && levelMap[checkRowR][runEnd + 1] !== 'Q');
-
-      let getSampleY = (sc) => moundTopY[sc];
-      let leftBoundaryY = (leftWall || hasCeilingPour[runStart]) ? moundTopY[runStart] : maxBotY;
-      let rightBoundaryY = (rightWall || hasCeilingPour[runEnd]) ? moundTopY[runEnd] : maxBotY;
-
-      let pts = [];
-      pts.push({ x: runStart * TILE_SIZE, y: leftBoundaryY });
-      for (let sc = runStart; sc <= runEnd; sc++) {
-        if (hasCeilingPour[sc]) {
-          pts.push({ x: sc * TILE_SIZE, y: moundTopY[sc] });
-          pts.push({ x: (sc + 1) * TILE_SIZE, y: moundTopY[sc] });
-        } else {
-          pts.push({ x: sc * TILE_SIZE + TILE_SIZE * 0.5, y: getSampleY(sc) });
-        }
-      }
-      pts.push({ x: (runEnd + 1) * TILE_SIZE, y: rightBoundaryY });
-
+      // 完整填滿該格流沙，不拉斜坡、不留邊緣縫隙
       fill("#D4A373");
-      beginShape();
-      vertex(runStart * TILE_SIZE, maxBotY);
-      for (let i = 0; i < pts.length - 1; i++) {
-        let p0 = pts[i];
-        let p1 = pts[i + 1];
-        if (abs(p1.x - p0.x) < 0.01 && abs(p1.y - p0.y) < 0.01) continue;
-        let steps = 8;
-        for (let s = 0; s <= steps; s++) {
-          let t = s / steps;
-          let cosT = (1 - cos(t * PI)) * 0.5;
-          let sx = lerp(p0.x, p1.x, t);
-          let sy = lerp(p0.y, p1.y, cosT);
-          vertex(sx, sy);
-        }
-      }
-      vertex((runEnd + 1) * TILE_SIZE, maxBotY);
-      endShape(CLOSE);
+      rect(tileX, tileY, TILE_SIZE + 0.5, TILE_SIZE + 0.5);
 
-      fill(250, 237, 205, 165);
-      for (let sc = runStart; sc <= runEnd; sc++) {
-        let wave = sin(frameCount * 0.09 + sc * 0.7) * 3;
-        for (let wy = moundTopY[sc] + 16; wy < maxBotY - 8; wy += 24) {
-          ellipse(sc * TILE_SIZE + 20 + wave, wy, 14, 4);
+      // 若是流沙最上層表面，畫一條柔和的沙丘波浪頂緣
+      if (isTopSand) {
+        fill("#E6CCB2");
+        beginShape();
+        vertex(tileX, tileY + 6);
+        for (let s = 0; s <= 8; s++) {
+          let t = s / 8;
+          let sx = tileX + t * TILE_SIZE;
+          let waveY = sin(frameCount * 0.08 + (col + t) * 1.4) * 2.5;
+          vertex(sx, tileY + waveY);
         }
+        vertex(tileX + TILE_SIZE, tileY + 6);
+        endShape(CLOSE);
       }
+
+      // 流沙內部流動波紋
+      fill(250, 237, 205, 165);
+      let wave = sin(frameCount * 0.09 + col * 0.7 + row * 0.5) * 3;
+      ellipse(tileX + 20 + wave, tileY + 14, 14, 4);
+      ellipse(tileX + 20 - wave, tileY + 30, 12, 3.5);
     }
-    c++;
   }
 
   pop();
@@ -909,65 +922,49 @@ function syncSecretBgMap() {
 }
 
 // 繪製第三層：密室背景內牆層（純無草皮的深色土壁／石壁材質，墊在玩家與互動方塊後方，無任何碰撞）
-function drawSecretBgLayer(viewWorldW = width) {
-  syncSecretBgMap();
-  if (!Array.isArray(secretBgMap) || secretBgMap.length === 0) return;
+function drawSecretBgLayer() {
+  if (typeof secretWallMap === "undefined" || !secretWallMap || secretWallMap.length === 0) return;
 
-  let numRows = secretBgMap.length;
-  let numCols = secretBgMap[0] ? secretBgMap[0].length : 0;
-  let startC = max(0, floor(cameraX / TILE_SIZE) - 2);
-  let endC = min(numCols - 1, ceil((cameraX + viewWorldW) / TILE_SIZE) + 2);
-  if (endC < startC) return;
-
-  const hasBgAt = (rr, cc) => {
-    return rr >= 0 && rr < numRows &&
-           secretBgMap[rr] && cc >= 0 && cc < secretBgMap[rr].length &&
-           secretBgMap[rr][cc] !== ' ';
-  };
-
-  let isUnderground = (currentLevel === 2 && !is1_2Intro);
-  let baseColor = "#6B381B";
-  let pebbleColor = "#4A240E";
-  if (currentWorld === 2) {
-    baseColor = "#7F4F24";
-    pebbleColor = "#582F0E";
-  } else if (currentLevel === 4) {
-    baseColor = "#2B2D42";
-    pebbleColor = "#1A1B26";
-  } else if (isUnderground) {
-    baseColor = "#1B3A4B";
-    pebbleColor = "#0B2545";
-  }
+  let startC = Math.max(0, Math.floor(cameraX / TILE_SIZE) - 2);
+  let endC = Math.min((secretWallMap[0] ? secretWallMap[0].length : 0) - 1, Math.ceil((cameraX + width) / TILE_SIZE) + 2);
 
   push();
   noStroke();
-
-  for (let r = 0; r < numRows; r++) {
+  for (let r = 0; r < secretWallMap.length; r++) {
+    let rowStr = secretWallMap[r];
+    if (!rowStr) continue;
     for (let c = startC; c <= endC; c++) {
-      if (!hasBgAt(r, c)) continue;
+      if (rowStr[c] !== 'X') continue;
+      let bx = c * TILE_SIZE;
+      let by = r * TILE_SIZE;
 
-      let tileX = c * TILE_SIZE;
-      let tileY = r * TILE_SIZE;
-
-      // 純內壁底色（完全不畫草皮）
-      fill(baseColor);
-      rect(tileX, tileY, TILE_SIZE, TILE_SIZE);
-
-      // 內壁碎石／磚塊細節紋理
-      fill(pebbleColor);
-      rect(tileX + 6, tileY + 8, 10, 6, 2);
-      rect(tileX + 24, tileY + 22, 10, 6, 2);
-      rect(tileX + 10, tileY + 28, 8, 5, 2);
-
-      // 密室背牆外圍邊界內陰影，增加立體深度
-      fill(0, 0, 0, 95);
-      if (!hasBgAt(r - 1, c)) rect(tileX, tileY, TILE_SIZE, 6);
-      if (!hasBgAt(r + 1, c)) rect(tileX, tileY + TILE_SIZE - 4, TILE_SIZE, 4);
-      if (!hasBgAt(r, c - 1)) rect(tileX, tileY, 5, TILE_SIZE);
-      if (!hasBgAt(r, c + 1)) rect(tileX + TILE_SIZE - 5, tileY, 5, TILE_SIZE);
+      if (typeof currentWorld !== "undefined" && currentWorld === 2) {
+        // 第二大關（沙漠／神殿／礦坑）：暗色砂岩岩壁與風化層理
+        let isMine = (typeof currentTheme !== "undefined" && currentTheme === "dark_mine");
+        fill(isMine ? "#262322" : "#7F5838");
+        rect(bx, by, TILE_SIZE + 0.5, TILE_SIZE + 0.5);
+        fill(isMine ? "#1A1817" : "#634127");
+        rect(bx + 5, by + 10, 14, 5, 2);
+        rect(bx + 21, by + 26, 12, 5, 2);
+        stroke(isMine ? "rgba(255,255,255,0.06)" : "rgba(58, 34, 16, 0.45)");
+        strokeWeight(1.2);
+        noFill();
+        rect(bx + 0.5, by + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+        noStroke();
+      } else {
+        // 第一大關：暗色地下磚牆
+        fill("#4A2C18");
+        rect(bx, by, TILE_SIZE + 0.5, TILE_SIZE + 0.5);
+        stroke("#361E0F");
+        strokeWeight(1.5);
+        line(bx, by + TILE_SIZE * 0.5, bx + TILE_SIZE, by + TILE_SIZE * 0.5);
+        line(bx + TILE_SIZE * 0.5, by, bx + TILE_SIZE * 0.5, by + TILE_SIZE * 0.5);
+        line(bx + TILE_SIZE * 0.25, by + TILE_SIZE * 0.5, bx + TILE_SIZE * 0.25, by + TILE_SIZE);
+        line(bx + TILE_SIZE * 0.75, by + TILE_SIZE * 0.5, bx + TILE_SIZE * 0.75, by + TILE_SIZE);
+        noStroke();
+      }
     }
   }
-
   pop();
 }
 
@@ -1085,13 +1082,7 @@ function drawSecretWallLayer(viewWorldW = width, viewWorldH = height) {
     let hasCoverAbove = isBlockedOrConnectedAt(t.r - 1, t.c);
 
     if (currentWorld === 2) {
-      secretWallBuffer.stroke("#9C6644");
-      secretWallBuffer.strokeWeight(2);
-      secretWallBuffer.fill("#E6CCB2");
-      secretWallBuffer.rect(drawX, drawY, TILE_SIZE, TILE_SIZE, 3);
-      secretWallBuffer.noStroke();
-      secretWallBuffer.fill("#B08968");
-      secretWallBuffer.rect(drawX + 6, drawY + 6, 10, 6, 2);
+      drawWorld2SandstoneTile(secretWallBuffer, t.c, t.r, drawX, drawY, hasCoverAbove, false);
     } else if (baseTex) {
       if (hasCoverAbove && currentLevel !== 4) {
         drawDirtTileWithoutGrass(baseTex, drawX, drawY, secretWallBuffer);
@@ -1103,96 +1094,111 @@ function drawSecretWallLayer(viewWorldW = width, viewWorldH = height) {
       secretWallBuffer.fill("#7F5539");
       secretWallBuffer.rect(drawX, drawY, TILE_SIZE, TILE_SIZE);
     }
-  }
 
-  let bufCtx = secretWallBuffer.drawingContext;
-  bufCtx.save();
-  bufCtx.globalCompositeOperation = "destination-out";
-  secretWallBuffer.noStroke();
-  secretWallBuffer.fill(0, 0, 0, 255);
+    // 假牆視覺暗示（Visual Tell）：本體與一般地面零色差，僅在入口邊緣顯示裂縫與動態落沙
+    secretWallBuffer.push();
+    secretWallBuffer.noStroke();
 
-  let notchDepth = TILE_SIZE * 0.45;
+    let leftOpen  = !isBlockedOrConnectedAt(t.r, t.c - 1);
+    let rightOpen = !isBlockedOrConnectedAt(t.r, t.c + 1);
+    let topOpen   = !isBlockedOrConnectedAt(t.r - 1, t.c);
+    let botOpen   = !isBlockedOrConnectedAt(t.r + 1, t.c);
 
-  // 橫向連續暴露外緣（上緣／下緣）
-  for (let r = 0; r < numRows; r++) {
-    let c = startC;
-    while (c <= endC) {
-      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r - 1, c)) {
-        let runStart = c;
-        while (c + 1 <= endC && isSecretAt(r, c + 1) && !isBlockedOrConnectedAt(r - 1, c + 1)) c++;
-        let span = c - runStart + 1;
-        secretWallBuffer.ellipse(
-          ((runStart + c + 1) / 2) * TILE_SIZE - cameraX,
-          r * TILE_SIZE - camY,
-          span * TILE_SIZE,
-          notchDepth * 2
-        );
+    // 2. 入口交界處的內凹陰影與深色鋸齒裂縫
+    let crackColor = (currentWorld === 2) ? "rgba(58, 30, 10, 0.88)" : "rgba(15, 10, 8, 0.88)";
+    let edgeShadow = (currentWorld === 2) ? "rgba(65, 35, 12, 0.36)" : "rgba(10, 8, 6, 0.36)";
+
+    if (leftOpen) {
+      secretWallBuffer.noStroke();
+      secretWallBuffer.fill(edgeShadow);
+      secretWallBuffer.rect(drawX, drawY, 8, TILE_SIZE);
+
+      secretWallBuffer.stroke(crackColor);
+      secretWallBuffer.strokeWeight(2.6);
+      secretWallBuffer.noFill();
+      secretWallBuffer.beginShape();
+      secretWallBuffer.vertex(drawX + 1, drawY + 2);
+      secretWallBuffer.vertex(drawX + 6, drawY + 13);
+      secretWallBuffer.vertex(drawX + 2, drawY + 25);
+      secretWallBuffer.vertex(drawX + 5, drawY + TILE_SIZE - 2);
+      secretWallBuffer.endShape();
+
+      let leftTile = (levelMap[t.r] && t.c > 0) ? levelMap[t.r][t.c - 1] : ' ';
+      if (leftTile === 'Q') {
+        secretWallBuffer.noStroke();
+        secretWallBuffer.fill("rgba(230, 204, 178, 0.72)");
+        secretWallBuffer.ellipse(drawX + 6, drawY + 14, 12, 4);
+        secretWallBuffer.ellipse(drawX + 8, drawY + 28, 15, 4.5);
       }
-      c++;
     }
 
-    c = startC;
-    while (c <= endC) {
-      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r + 1, c)) {
-        let runStart = c;
-        while (c + 1 <= endC && isSecretAt(r, c + 1) && !isBlockedOrConnectedAt(r + 1, c + 1)) c++;
-        let span = c - runStart + 1;
-        secretWallBuffer.ellipse(
-          ((runStart + c + 1) / 2) * TILE_SIZE - cameraX,
-          (r + 1) * TILE_SIZE - camY,
-          span * TILE_SIZE,
-          notchDepth * 2
-        );
-      }
-      c++;
-    }
-  }
+    if (rightOpen) {
+      secretWallBuffer.noStroke();
+      secretWallBuffer.fill(edgeShadow);
+      secretWallBuffer.rect(drawX + TILE_SIZE - 8, drawY, 8, TILE_SIZE);
 
-  // 縱向連續暴露外緣（左緣／右緣）
-  for (let c = startC; c <= endC; c++) {
-    let r = 0;
-    while (r < numRows) {
-      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r, c - 1)) {
-        let runStart = r;
-        while (r + 1 < numRows && isSecretAt(r + 1, c) && !isBlockedOrConnectedAt(r + 1, c - 1)) r++;
-        let span = r - runStart + 1;
-        secretWallBuffer.ellipse(
-          c * TILE_SIZE - cameraX,
-          ((runStart + r + 1) / 2) * TILE_SIZE - camY,
-          notchDepth * 2,
-          span * TILE_SIZE
-        );
-      }
-      r++;
+      secretWallBuffer.stroke(crackColor);
+      secretWallBuffer.strokeWeight(2.6);
+      secretWallBuffer.noFill();
+      secretWallBuffer.beginShape();
+      secretWallBuffer.vertex(drawX + TILE_SIZE - 1, drawY + 3);
+      secretWallBuffer.vertex(drawX + TILE_SIZE - 6, drawY + 16);
+      secretWallBuffer.vertex(drawX + TILE_SIZE - 2, drawY + 28);
+      secretWallBuffer.vertex(drawX + TILE_SIZE - 5, drawY + TILE_SIZE - 3);
+      secretWallBuffer.endShape();
     }
 
-    r = 0;
-    while (r < numRows) {
-      if (isSecretAt(r, c) && !isBlockedOrConnectedAt(r, c + 1)) {
-        let runStart = r;
-        while (r + 1 < numRows && isSecretAt(r + 1, c) && !isBlockedOrConnectedAt(r + 1, c + 1)) r++;
-        let span = r - runStart + 1;
-        secretWallBuffer.ellipse(
-          (c + 1) * TILE_SIZE - cameraX,
-          ((runStart + r + 1) / 2) * TILE_SIZE - camY,
-          notchDepth * 2,
-          span * TILE_SIZE
-        );
-      }
-      r++;
+    if (topOpen) {
+      secretWallBuffer.noStroke();
+      secretWallBuffer.fill(edgeShadow);
+      secretWallBuffer.rect(drawX, drawY, TILE_SIZE, 9);
+
+      secretWallBuffer.stroke(crackColor);
+      secretWallBuffer.strokeWeight(2.4);
+      secretWallBuffer.noFill();
+      secretWallBuffer.beginShape();
+      secretWallBuffer.vertex(drawX + 3, drawY + 6);
+      secretWallBuffer.vertex(drawX + 14, drawY + 9);
+      secretWallBuffer.vertex(drawX + 26, drawY + 7);
+      secretWallBuffer.vertex(drawX + TILE_SIZE - 3, drawY + 9);
+      secretWallBuffer.endShape();
     }
+
+    if (botOpen) {
+      secretWallBuffer.stroke(crackColor);
+      secretWallBuffer.strokeWeight(2.4);
+      secretWallBuffer.line(drawX + 6, drawY + TILE_SIZE - 3, drawX + 20, drawY + TILE_SIZE - 6);
+      secretWallBuffer.line(drawX + 20, drawY + TILE_SIZE - 6, drawX + 34, drawY + TILE_SIZE - 3);
+    }
+
+    // 3. 動態落沙／落塵微粒（在入口邊緣持續往下飄落，吸引玩家注意力）
+    if (leftOpen || rightOpen || topOpen || botOpen) {
+      secretWallBuffer.noStroke();
+      secretWallBuffer.fill(currentWorld === 2 ? "rgba(243, 213, 165, 0.85)" : "rgba(180, 160, 140, 0.8)");
+      let cycle = (frameCount * 0.65 + t.c * 11 + t.r * 7) % TILE_SIZE;
+      let px = leftOpen ? drawX + 4 : (rightOpen ? drawX + TILE_SIZE - 4 : drawX + 12 + ((t.c * 13) % 16));
+      let py = drawY + cycle;
+      secretWallBuffer.ellipse(px, py, 3, 3);
+      secretWallBuffer.ellipse(px + 5, drawY + ((cycle + 18) % TILE_SIZE), 2.5, 2.5);
+    }
+
+    secretWallBuffer.pop();
   }
 
   if (secretWallRevealRadius > 0.5) {
+    let bufCtx = secretWallBuffer.drawingContext;
+    bufCtx.save();
+    bufCtx.globalCompositeOperation = "destination-out";
+    secretWallBuffer.noStroke();
+    secretWallBuffer.fill(0, 0, 0, 255);
     secretWallBuffer.ellipse(
       characterX - cameraX,
       characterY - camY,
       secretWallRevealRadius * 2,
       secretWallRevealRadius * 2
     );
+    bufCtx.restore();
   }
-
-  bufCtx.restore();
   secretWallBuffer.pop();
 
   push();
@@ -1244,26 +1250,106 @@ function checkCollision(cx, cy, cw, ch) {
 
 // =====================================================================
 // 星星大金幣系統（2x2 佔用格，地圖字元 'Z' 為左上角基準格）
+// 支援「主地圖＋所有子密室」共用同一關卡進度與本局跨區狀態同步
 // =====================================================================
 if (typeof collectedStarCoins === "undefined") window.collectedStarCoins = {};
 if (typeof levelStarCoins === "undefined") window.levelStarCoins = [];
+// 記錄本局（尚未進城堡前）在主地圖與各密室之間已吃到的星星金幣全域編號
+if (typeof runCollectedStarCoinIndices === "undefined") window.runCollectedStarCoinIndices = {};
 let _lastScannedLevelMapRef = null;
 let _lastScannedStageKey = "";
+let _lastScannedRoomKey = "";
 
+// 統一關卡 Key（主地圖與密室共用，例如 "2-1"）
 function getCurrentStarCoinStageKey() {
   let w = (typeof currentWorld !== "undefined") ? currentWorld : 1;
   let l = (typeof currentLevel !== "undefined") ? currentLevel : 1;
-  let sub = (typeof is2_1SubSecret !== "undefined" && is2_1SubSecret) ? "-sub" : "";
-  return `${w}-${l}${sub}`;
+  return `${w}-${l}`;
+}
+
+// 取得目前所在的子區域識別（主地圖為 "main"，2-1 密室為 "sub"，日後擴充其他密室也自動區分）
+function getCurrentStarCoinRoomKey() {
+  if (typeof is2_1SubSecret !== "undefined" && is2_1SubSecret) return "sub";
+  if (typeof window !== "undefined" && window.currentSubSecretId) return String(window.currentSubSecretId);
+  return "main";
+}
+
+// 計算某張地圖字串陣列裡包含幾顆 'Z'
+function countStarCoinsInMapStrings(mapRows) {
+  if (!Array.isArray(mapRows)) return 0;
+  let count = 0;
+  for (let r = 0; r < mapRows.length; r++) {
+    let row = mapRows[r];
+    if (!row) continue;
+    for (let c = 0; c < row.length; c++) {
+      if (row[c] === 'Z') count++;
+    }
+  }
+  return count;
+}
+
+// 取得本關「主地圖 + 所有密室」的總大金幣數量與目前房間的起始編號偏移量
+function getStageStarCoinLayoutInfo() {
+  let w = (typeof currentWorld !== "undefined") ? currentWorld : 1;
+  let l = (typeof currentLevel !== "undefined") ? currentLevel : 1;
+  let roomKey = getCurrentStarCoinRoomKey();
+  let baseIndex = 0;
+  let totalCoins = 0;
+
+  if (w === 2 && typeof buildWorld2Level === "function") {
+    let lvlData = buildWorld2Level(l);
+    if (lvlData) {
+      let mainCount = countStarCoinsInMapStrings(lvlData.mapStrings);
+      totalCoins += mainCount;
+
+      if (roomKey !== "main") {
+        baseIndex += mainCount;
+      }
+
+      // 支援單一 subSecret 或未來擴充的多密室陣列 subSecrets
+      if (lvlData.subSecret && Array.isArray(lvlData.subSecret.mapStrings)) {
+        let subCount = countStarCoinsInMapStrings(lvlData.subSecret.mapStrings);
+        totalCoins += subCount;
+      }
+      if (Array.isArray(lvlData.subSecrets)) {
+        for (let s = 0; s < lvlData.subSecrets.length; s++) {
+          let subItem = lvlData.subSecrets[s];
+          let subId = subItem.id || `sub_${s + 1}`;
+          if (roomKey !== "main" && roomKey !== subId) {
+            baseIndex += countStarCoinsInMapStrings(subItem.mapStrings);
+          }
+          totalCoins += countStarCoinsInMapStrings(subItem.mapStrings);
+        }
+      }
+    }
+  }
+
+  return { baseIndex, totalCoins };
+}
+
+// 重置本局尚未結算的星星金幣暫存（在新開始關卡或死亡重來時自動對齊）
+function resetRunStarCoinCache(stageKey) {
+  if (!stageKey) stageKey = getCurrentStarCoinStageKey();
+  runCollectedStarCoinIndices[stageKey] = {};
 }
 
 function syncStarCoinsFromLevelMap() {
   if (typeof levelMap === "undefined" || !Array.isArray(levelMap) || levelMap.length === 0) return;
   let stageKey = getCurrentStarCoinStageKey();
-  if (_lastScannedLevelMapRef === levelMap && _lastScannedStageKey === stageKey) return;
+  let roomKey = getCurrentStarCoinRoomKey();
+
+  // 若切換到不同大關（例如從 1-1 進到 2-1），重置上一關未通關的本局暫存
+  if (_lastScannedStageKey && _lastScannedStageKey !== stageKey) {
+    resetRunStarCoinCache(stageKey);
+  }
+
+  if (_lastScannedLevelMapRef === levelMap && _lastScannedStageKey === stageKey && _lastScannedRoomKey === roomKey) {
+    return;
+  }
 
   _lastScannedLevelMapRef = levelMap;
   _lastScannedStageKey = stageKey;
+  _lastScannedRoomKey = roomKey;
   levelStarCoins = [];
 
   for (let r = 0; r < levelMap.length; r++) {
@@ -1291,17 +1377,27 @@ function syncStarCoinsFromLevelMap() {
 
   levelStarCoins.sort((a, b) => a.col - b.col || a.row - b.row);
 
+  let layoutInfo = getStageStarCoinLayoutInfo();
+  let requiredLen = Math.max(layoutInfo.totalCoins, layoutInfo.baseIndex + levelStarCoins.length);
+
   if (!Array.isArray(collectedStarCoins[stageKey])) {
-    collectedStarCoins[stageKey] = new Array(levelStarCoins.length).fill(false);
+    collectedStarCoins[stageKey] = new Array(requiredLen).fill(false);
   } else {
-    while (collectedStarCoins[stageKey].length < levelStarCoins.length) {
+    while (collectedStarCoins[stageKey].length < requiredLen) {
       collectedStarCoins[stageKey].push(false);
     }
   }
 
-  levelStarCoins.forEach((sc, idx) => {
-    sc.index = idx;
-    sc.wasPreviouslyCollected = Boolean(collectedStarCoins[stageKey][idx]);
+  if (!runCollectedStarCoinIndices[stageKey]) {
+    runCollectedStarCoinIndices[stageKey] = {};
+  }
+
+  levelStarCoins.forEach((sc, localIdx) => {
+    let globalIdx = layoutInfo.baseIndex + localIdx;
+    sc.index = globalIdx;
+    sc.wasPreviouslyCollected = Boolean(collectedStarCoins[stageKey][globalIdx]);
+    // 同步本局稍早在其他房間（主地圖 <-> 密室）已經吃掉的進度
+    sc.collectedThisRun = Boolean(runCollectedStarCoinIndices[stageKey][globalIdx]);
   });
 }
 
@@ -1356,6 +1452,7 @@ function updateAndDrawStarCoins() {
   if (levelStarCoins.length === 0) return;
 
   let dt = 1 / 60;
+  let stageKey = getCurrentStarCoinStageKey();
 
   let canCheckPlayer = (
     typeof characterX === "number" &&
@@ -1374,7 +1471,7 @@ function updateAndDrawStarCoins() {
   for (let i = 0; i < levelStarCoins.length; i++) {
     let sc = levelStarCoins[i];
 
-    // 1. 玩家觸碰偵測（暫不寫入永久紀錄，待正式過關進城堡才鎖定）
+    // 1. 玩家觸碰偵測（同步寫入本局跨區暫存，待正式過關進城堡才鎖定永久紀錄）
     if (!sc.collectedThisRun && canCheckPlayer) {
       let overlap =
         pRight > sc.x + 4 &&
@@ -1385,6 +1482,8 @@ function updateAndDrawStarCoins() {
       if (overlap) {
         sc.collectedThisRun = true;
         sc.collectTimer = 0.25;
+        if (!runCollectedStarCoinIndices[stageKey]) runCollectedStarCoinIndices[stageKey] = {};
+        runCollectedStarCoinIndices[stageKey][sc.index] = true;
 
         playSFX("starCoin");
         score += 4000;
@@ -1461,16 +1560,31 @@ function updateAndDrawStarCoins() {
   }
 }
 
-// 過關進城堡時呼叫：正式把本局吃到的星星大金幣寫入永久紀錄
+// 過關進城堡時呼叫：正式把本局（主地圖＋所有密室）吃到的星星大金幣寫入永久紀錄
 function commitStageStarCoins() {
-  if (!Array.isArray(levelStarCoins) || levelStarCoins.length === 0) return;
   let stageKey = getCurrentStarCoinStageKey();
+  let runMap = runCollectedStarCoinIndices[stageKey] || {};
+  let layoutInfo = getStageStarCoinLayoutInfo();
+  let requiredLen = Math.max(layoutInfo.totalCoins, levelStarCoins.length);
+
   if (!Array.isArray(collectedStarCoins[stageKey])) {
-    collectedStarCoins[stageKey] = new Array(levelStarCoins.length).fill(false);
+    collectedStarCoins[stageKey] = new Array(requiredLen).fill(false);
+  } else {
+    while (collectedStarCoins[stageKey].length < requiredLen) {
+      collectedStarCoins[stageKey].push(false);
+    }
+  }
+
+  for (let idxStr of Object.keys(runMap)) {
+    let idx = Number(idxStr);
+    if (runMap[idx]) {
+      collectedStarCoins[stageKey][idx] = true;
+    }
   }
   for (let i = 0; i < levelStarCoins.length; i++) {
     if (levelStarCoins[i].collectedThisRun) {
-      collectedStarCoins[stageKey][i] = true;
+      collectedStarCoins[stageKey][levelStarCoins[i].index] = true;
     }
   }
+  resetRunStarCoinCache(stageKey);
 }
