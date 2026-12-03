@@ -94,15 +94,68 @@ function updateMovingPlatforms() {
 }
 
 function drawMovingPlatforms() {
+  if (!Array.isArray(movingPlatforms) || movingPlatforms.length === 0) return;
+
+  push();
+
+  // 第一層：先畫所有移動平台的導軌（對齊編輯器的細虛線風格）
+  let isCastle = (currentLevel === 4);
+  let railColor = isCastle ? color(148, 163, 184, 210) : color(255, 250, 220, 220);
+
   for (let mp of movingPlatforms) {
-    fill(currentLevel === 4 ? "#8D99AE" : "#E07A5F");
+    let halfW = mp.w / 2;
+    let halfH = mp.h / 2;
+    let centerY = mp.y + halfH;
+    let points = [];
+
+    if (Array.isArray(mp.waypoints) && mp.waypoints.length >= 2) {
+      for (let wp of mp.waypoints) {
+        points.push({ x: wp.x + halfW, y: wp.y + halfH });
+      }
+    } else {
+      let startX = (typeof mp.minX === "number") ? mp.minX + halfW : mp.x + halfW;
+      let endX   = (typeof mp.maxX === "number") ? mp.maxX + halfW : mp.x + halfW;
+      let startY = (typeof mp.minY === "number") ? mp.minY + halfH : centerY;
+      let endY   = (typeof mp.maxY === "number") ? mp.maxY + halfH : centerY;
+
+      if (abs(endX - startX) > 1 || abs(endY - startY) > 1) {
+        points.push({ x: startX, y: startY });
+        points.push({ x: endX, y: endY });
+      }
+    }
+
+    if (points.length >= 2) {
+      stroke(railColor);
+      strokeWeight(2);
+      noFill();
+      drawingContext.setLineDash([4, 4]);
+      beginShape();
+      for (let pt of points) vertex(pt.x, pt.y);
+      endShape();
+      drawingContext.setLineDash([]);
+
+      // 兩端小圓點（對齊編輯器青藍小圓點）
+      for (let pt of points) {
+        fill("#38BDF8");
+        stroke("#0F172A");
+        strokeWeight(1.5);
+        ellipse(pt.x, pt.y, 8, 8);
+      }
+    }
+  }
+
+  // 第二層：再畫移動平台本體
+  for (let mp of movingPlatforms) {
+    fill(isCastle ? "#8D99AE" : "#E07A5F");
     stroke("#2B2D42");
     strokeWeight(2);
     rect(mp.x, mp.y, mp.w, mp.h, 4);
-    fill(currentLevel === 4 ? "#EDF2F4" : "#F2CC8F");
+    fill(isCastle ? "#EDF2F4" : "#F2CC8F");
     noStroke();
     rect(mp.x + 4, mp.y + 3, mp.w - 8, 5, 2);
   }
+
+  pop();
 }
 
 function checkEnterPipe(cx, cy, cw, ch) {
