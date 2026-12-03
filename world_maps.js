@@ -1,3 +1,259 @@
+/* === EDITOR_OVERRIDE_START:2-1-sub === */
+const __EDITOR_CUSTOM_SUB_2_1 = {
+  "spawnCol": 4,
+  "spawnRow": 3,
+  "config": {
+    "id": "2-1-sub",
+    "name": "2-1 地下秘室",
+    "totalRows": 22,
+    "totalCols": 135,
+    "checkpointCol": 0,
+    "spawnCol": 4,
+    "spawnRow": 3,
+    "isBossStage": false,
+    "theme": "underground",
+    "timeLimit": 400
+  },
+  "mapStrings": [
+    "GGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQQQQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGQQQQ           GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQQQQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGQQQQ              GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGQQQQ                GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGQQQQ                 GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGQQQQ                    GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGQQQQ                      GGGGGGGGGGGGGGGGGGG                   QQQQ                                                                G",
+    "GGQQQQ                        GGGGGGGGGGGGGGGGG                   QQQQ                                                                G",
+    "GGQQQQ                              GGGGGGGGG                     QQQQ                                                                G",
+    "GGQQQQ                               SSSSSSS                      QQQQ                                                                G",
+    "GGQQQQ                               SSSSSSS                      QQQQ                                                    H           G",
+    "GGQQQQ                                SSSSS                       QQQQ             OOOOZ OOOO                             H           G",
+    "GGQQQQ                                 SSS                        QQQQ                                                    H           G",
+    "GGQQQQ                      ?M          S                         QQQQ           ==============                   OOOO    H           G",
+    "GGQQQQ                                  S                         QQQQ  M                                        BIIII    H           G",
+    "GGQQQQ      G                  OO                     OOO         QQQQ     ====                 ====                      H    CCCCC  G",
+    "GGQQQQQQQQQQGG             SSSS OO                                QQQQ               SSSSSS                      OOOOO    H    CCCCC  G",
+    "GGQQQQQQQQQGGG             SSSS  OO                    SSSS       QQQQSSS          SSGSSSSGSS          SSS      BIIIII    H    CCCCC  G",
+    "GGQQQQQQQQQGGG      R      SSSS   O      K          OO SSSS       QQQQSSSS       BSSSSSSSSSSSSB       SSSS   K            H    CCCCC  G",
+    "GGQQQQQQQQGGGGG     R      SSSS          KOO           SSSS       QQQQSSSSS       O          O       SSSSS   K            H    CCCCC  G",
+    "GGQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQGGGGGGQQQQGGGGGSGGGGSGGGGGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQGGGGGGQQQQGLLGGGSSSSGGGLLGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  ],
+  "enemySpawns": [
+    {
+      "type": "goomba",
+      "col": 36,
+      "row": 19
+    },
+    {
+      "type": "goomba",
+      "col": 44,
+      "row": 19
+    },
+    {
+      "type": "koopa",
+      "col": 45,
+      "row": 19
+    },
+    {
+      "type": "goomba",
+      "col": 46,
+      "row": 19
+    },
+    {
+      "type": "koopa",
+      "col": 47,
+      "row": 19
+    },
+    {
+      "type": "goomba",
+      "col": 48,
+      "row": 19
+    },
+    {
+      "type": "koopa",
+      "col": 50,
+      "row": 19
+    },
+    {
+      "type": "goomba",
+      "col": 51,
+      "row": 19
+    },
+    {
+      "type": "koopa",
+      "col": 52,
+      "row": 19
+    },
+    {
+      "type": "goomba",
+      "col": 53,
+      "row": 19
+    }
+  ],
+  "platformSpawns": []
+};
+/* === EDITOR_OVERRIDE_END:2-1-sub === */
+
+/* === EDITOR_OVERRIDE_START:2-1 === */
+const __EDITOR_LEVEL_2_1 = {
+  "spawnCol": 2,
+  "spawnRow": 17,
+  "config": {
+    "id": "2-1",
+    "name": "黃沙綠洲",
+    "totalRows": 28,
+    "totalCols": 245,
+    "checkpointCol": 122,
+    "spawnCol": 2,
+    "spawnRow": 17,
+    "isBossStage": false,
+    "theme": "oasis",
+    "timeLimit": 400
+  },
+  "mapStrings": [
+    "                                                                                                                                                                      Z                                                                              ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                     ====                                                                            ",
+    "                                                                                                                                                                  =                                                                                  ",
+    "                                                                                                                                                   *                                                                                                 ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                               ==                                                                                    ",
+    "                                                                                                                          KK                                                                                                                         ",
+    "                                                                                                                          SS                      ===         =                                                                                      ",
+    "                                                                                                                        SSSSSS                                                                                                                       ",
+    "                                                                                                                      SSSSSSSSSS                                                                                         S  S  S      |              ",
+    "                                                                                                                     SS  SSSS  SS                    ==    ==                                                        SS               F              ",
+    "                                                                                                                    SSSSSSSSSSSSSS                                                                                                    F              ",
+    "                                                                                                 OOOOO              S            S                                                            OOO   SS  SS  SSS  SSS                  F              ",
+    "                                 OOOO   OOO   OO                                                                    S            S                     ====                                  O   O                                    F              ",
+    "                                 BBBB   BBB   ??                                                 BBMBB              O            O                                                           O   O                                    F    CCCCC     ",
+    "                                                                                                                    B            B                                        OOOOOOOOO          B   B                                    F    CCCCC     ",
+    "                                                                                                                    O            O         P                                                                                          F    CCCCC     ",
+    "                              PP        K             P                                    SSSSSSSSSSSSSSSS         S            S     P   P        S     S                         S                                                 F    CCCCC     ",
+    "                              PP       KK        K    PP                                    SSSSSSSSSSSSSS         SS   OOROO    SS    P   P   P   SS     SS                        SS      K     K                                   F    CCCCC     ",
+    "GGGGGGGGGGGGGGGGGQQQQQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQQQQQQQQGGGGGG        SSSSSSSSSS        GGGGG   GGGGG    GGGGGGGGGGGGGGGGGGGGQQQQQGGGGGGGGGGGGGGG           GGGGGGGGGQQQQQGGGGGGGGGGGGGGGGGGG          GGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGQQQQQQQQGGGG                                 GGGGGGGQQQQQQQQQQQGGGGGGG                        GGGGGG   GGGGG    GGGGGGGGGGGGGGGGGGGGQQQQQGGGGGGGGGGGGGGG           GGGGGGGGGQQQQQGGGGGGGGGGGGGGGGGGGG         GGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGQQQQQQQGGGG                                  GGGGGGQQQQQQQQQQQGGGGGGGG                      GGGGGG     GGG      GGGGGGGGGGGGGGGGGGQQQQQQQGGGGGGGGGGGGG             GGGGGGGGQQQQQGGGGGGGGGGGGGGGGGGGG         GGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGQQQQGGGGG                M                   GGGGGQQQQQQQQQQQGGGGGGGGG                   GGGGGGGG      G       GGGGGGGGGGGGGGGGGGQQQQQQQGGGGGGGGGGGGG             GGGGGGGGQQQQQGGGGGGGGGGGGGGGGGGGGG       GGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGQQQQ        OOOOOOOOOOOOOZ OOOOOOOOOOOOOOOOOOOQQQQQQQQQQQQQQQQQGGGGGGGGG               GGGGGGGGG       G        GGGGGGGGGGGGGGGGQQQQQQQQQGGGGGGGGGGG               GGGGGGGQQQQQGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGQQQQ        OOOOOOOOOOOOO  OOOOOOOOOOOOOOOOOOQQQQQQQQQQQQQQQQQQGGGGGGGGGGGGGGKKKKKKGGGGGGGGGGGGG      GGG       GGGGGGGGGGGGGGGGQQQQQQQQQGGGGGGGGGGG               GGGGGGGQQQQQGGGGGGGGGGGGGGGGGGGGGGG   GGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQQQQQQQQQQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGG      GGGGGGGGGGGGGGGGQQQQQQQQQGGGGGGGGGGG               GGGGGGQQQQQQQGGGGGGGGGGGGGGGGGGGGGGVVVGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQQQQQQQQQQQQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG    GGGGGGG     GGGGGGGGGGGGGGGGQQQQQQQQQGGGGGGGGGGG               GGGGGQQQQQQQQQGGGGGGGGGGGGGGGGGGGGGVVVGGGGGGGGGGGGGGGGGGGGGGGGG"
+  ],
+  "enemySpawns": [
+    {
+      "type": "goomba",
+      "col": 34,
+      "row": 19
+    },
+    {
+      "type": "goomba",
+      "col": 43,
+      "row": 19
+    },
+    {
+      "type": "parakoopa",
+      "col": 165,
+      "row": 15
+    },
+    {
+      "type": "parakoopa",
+      "col": 165,
+      "row": 5
+    },
+    {
+      "type": "parakoopa",
+      "col": 163,
+      "row": 11
+    },
+    {
+      "type": "parakoopa",
+      "col": 93,
+      "row": 22
+    },
+    {
+      "type": "parakoopa",
+      "col": 105,
+      "row": 22
+    },
+    {
+      "type": "koopa",
+      "col": 95,
+      "row": 16
+    },
+    {
+      "type": "koopa",
+      "col": 104,
+      "row": 16
+    },
+    {
+      "type": "goomba",
+      "col": 99,
+      "row": 14
+    },
+    {
+      "type": "goomba",
+      "col": 133,
+      "row": 19
+    },
+    {
+      "type": "goomba",
+      "col": 137,
+      "row": 19
+    },
+    {
+      "type": "goomba",
+      "col": 141,
+      "row": 19
+    }
+  ],
+  "platformSpawns": [
+    {
+      "x": 6880,
+      "y": 720,
+      "w": 120,
+      "h": 16,
+      "minX": 6800,
+      "maxX": 7040,
+      "speed": 2,
+      "dx": 0
+    }
+  ],
+  "secretWallMap": [
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     ",
+    "                             XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX                                                                                                                                                                                       ",
+    "                             XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX                                                                                                                                                                                      ",
+    "                            XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX                                                                                                                                                                                     ",
+    "                       XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX                                                                                                                                                                                 ",
+    "                       XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX                                                                                                                                                                                 ",
+    "                                                                                                                                                                                                                                                     ",
+    "                                                                                                                                                                                                                                                     "
+  ]
+};
+/* === EDITOR_OVERRIDE_END === */
+
+
+
 // =====================================================================
 // World 2 (2-1 ~ 2-5) 專屬手工關卡與密室地圖生成器 (world_maps.js)
 // 四幕遞進式長關卡設計（240~300 格，約 45~65 秒飽滿探索節奏，絕無複製貼上）
@@ -11,7 +267,12 @@ const WORLD2_LEVEL_CONFIGS = {
   5: { id: "2-5", name: "沙暴巨蟲巢穴", totalCols: 300, checkpointCol: 130, isBossStage: true,  theme: "sandworm_boss", timeLimit: 550 }
 };
 
+if (typeof WORLD2_LEVEL_CONFIGS !== "undefined" && WORLD2_LEVEL_CONFIGS[1]) {
+  Object.assign(WORLD2_LEVEL_CONFIGS[1], __EDITOR_LEVEL_2_1.config);
+}
+
 function buildWorld2Level(lvlNum) {
+  if (Number(lvlNum) === 1 && typeof __EDITOR_LEVEL_2_1 !== "undefined") return __EDITOR_LEVEL_2_1;
   let cfg = WORLD2_LEVEL_CONFIGS[lvlNum] || WORLD2_LEVEL_CONFIGS[1];
   let rows = 15;
   let cols = cfg.totalCols;
@@ -481,6 +742,7 @@ function buildWorld2Level(lvlNum) {
 // 四大分區：A.古代入口 → B.失落走廊 → C.祭壇暗道 → D.秘密出口
 // =====================================================================
 function buildWorld2SubSecretMap() {
+  if (typeof __EDITOR_CUSTOM_SUB_2_1 !== "undefined") return __EDITOR_CUSTOM_SUB_2_1;
   let mapStrings = [
     "GGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
     "GGQQQQGGGGGGGGGGGGGGGGGGGGGGGGG     GGGGGGGGG      GGGGGGGGGGGGGGGQQQQGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
