@@ -1,150 +1,124 @@
-# AI_TEAM_RULES --- Starfire Odyssey
+HANDOFF 補寫與狀態修正（2026-12-04，Claude）
 
-## 合作模式
+用途：把漏記的交接紀錄補上，並修正過期的狀態。請把第二節貼到 HackMD 的「交接紀錄」最上面，再依第三節逐條修改舊紀錄。
 
-採用「平常專業分工、重大更新共同審查」的混合制。使用者是遊戲總製作人與最終決策者。
+資料來源與限制
 
-## 目前共同事實來源
+• 根據 GitHub main 的 git 紀錄與程式差異，由 Claude 靜態分析寫成，不是原實作者寫的。「修改者」與「實測結果」我無法得知，標為待填。
+• HackMD 原文我只讀到工具整理的摘要，不是全文。如果某筆在原文其實已經有紀錄，請略過那一筆。
+• 12/03 有幾筆 commit 互相覆蓋（例如先刪掉 LEVEL_FIREBARS 又加回來），下面寫的是最後淨結果，不是逐筆過程。
 
-1.  GitHub 上的 **2.11 拆檔版** 是目前唯一程式碼基準。2.1 單檔版倉庫僅供歷史對照，不再修改。
-2.  2.11 是「純拆檔」版本：由原本約 6,916 行的 `sketch.js` 依功能拆成 19 個檔案，**邏輯未改動**，使用者已實機測試功能保留、無新增 Bug。
-3.  `README.md` 描述技術架構與檔案結構；`PROJECT_CONTEXT.md` 描述版本與需求；`GAME_DESIGN.md` 描述遊戲規格；`BUG_TRACKER.md` 記錄問題；`CHANGELOG.md` 記錄已完成變更；`HANDOFF.md` 記錄交接與檔案鎖。
-4.  README 若仍有單檔版行號，一律視為過期；以最新程式碼搜尋函式名稱確認。
+一、目前基準
 
-## 程式架構速覽（2.11）
+• 最新 commit：2e14204（12/03 23:31，已在 GitHub main）。HANDOFF 原本寫「最新為 808fbf4、2e14204 未上傳」，已過期。
+• 檔案鎖：目前無人佔用。
 
--   傳統 `<script>` 載入、共用全域作用域，沒有 ES Modules。
--   載入順序（定義於 `index.html`）：`world_maps.js` → `config.js` → `state.js` → `assets.js` → `audio.js` → `maps_world1.js` → `level_tiles.js` → `entities.js` → `player.js` → `boss_castle.js` → `world2_miner.js` → `world2_sandworm.js` → `world2_atmosphere.js` → `ui_hud.js` → `ui_modals.js` → `ui_screens.js` → `ui_worldmap.js` → `input.js` → `level_flow.js` → **`sketch.js`（永遠最後）**。
--   函式可跨檔案互相呼叫（執行期才解析）；順序只影響檔案最上層 `let`/`const` 的初始化。
+二、補寫的交接紀錄（由新到舊，貼到最上面）
 
-### 模組歸屬
+2026-12-04 --- Claude --- 12/03 版靜態審查與自動化測試（未改程式）
 
-| 檔案 | 負責內容 |
-|---|---|
-| `config.js` | 常數：影格數、碰撞盒、`TILE_SIZE`、道具圖鑑文字 |
-| `state.js` | 核心共用狀態（主角物理、遊戲流程、實體陣列、計時器） |
-| `assets.js` / `audio.js` | 素材載入與材質／音效與 BGM |
-| `maps_world1.js` / `world_maps.js` | 世界 1 地圖與 `loadLevelMap`／世界 2 地圖生成器 |
-| `level_tiles.js` | 碰撞、磚塊、水管、旗桿、移動平台、地圖繪製 |
-| `entities.js` | 敵人、道具、金幣、浮動文字 |
-| `player.js` | 受傷／死亡、時光倒流、火球、仙人掌飛針 |
-| `boss_castle.js` | 1-4 魔王城 |
-| `world2_miner.js` / `world2_sandworm.js` / `world2_atmosphere.js` | 2-4 礦坑／2-5 巨蟲與救援過場／世界 2 氣氛 |
-| `ui_hud.js` `ui_modals.js` `ui_screens.js` `ui_worldmap.js` | HUD／彈窗／全螢幕畫面／大地圖 |
-| `input.js` | 鍵盤、觸控、虛擬按鍵、點擊分派 |
-| `level_flow.js` | `startLevel`、退出關卡還原 |
-| `sketch.js` | `setup()` 與 `draw()` 主迴圈（約 1,260 行的 `draw()` 是最高風險區） |
+• 基準：2e14204
+• 改動檔案：無（只做審查與測試）
+• 做了什麼：
+  ◦ 以載入順序合併全部 20 個 js 檔做靜態掃描：沒有拼錯或未定義的變數、沒有重複宣告。
+  ◦ 在無頭瀏覽器實際執行遊戲：1-1～1-4、2-1～2-5、2-1 秘室共 10 個場景，每關讓角色跑跳數秒，沒有任何執行期錯誤。
+  ◦ 地圖編輯器 V3.6：匯入遊戲的 world_maps.js，7 個場景逐一「合併匯出」，再與原檔逐欄比對：磚塊、敵人、移動平台全部相同（無損）。編輯器會自動補上起點欄位，實測只影響開場高度，落地位置相同。
+  ◦ 實測跳躍：大小隻都約 6 格高、走路跳水平約 6.3 格（無頭瀏覽器量測，實機可能略有差異）。
+• 發現的問題（尚未修）：
+  1. 2-1 背景沒跟上新地圖：2-1 已是 28 列，但 world2_atmosphere.js 的金字塔、棕櫚樹、石門底座寫死在 y=520（15 列時代的地面），也沒有跟著垂直鏡頭。實際地面在第 15、25 欄為第 20 列，第 118、126 欄為第 10 列，棕櫚樹會浮空或埋入地下。
+  2. 編輯器跳躍輔助線偏低：框只畫 4.5 格（大隻）／3.5 格（小隻），實際約 6 格，且大小隻相同。
+• 實測：靜態掃描＋無頭瀏覽器自動化測試；沒有測音效、手機操作、遊玩手感；測試時直接跳過開場畫面，開場流程未驗證。
+• 給下一位：下一個任務是修第 1 項（Claude 實作，GPT 審查）。
 
-### 高風險共用區（修改前必須先經 Claude 審查）
+2026-12-03 --- 修改者待填 --- 星幣跨房間同步、流沙行為調整、2-1 與秘室改用編輯器資料（9 筆 commit）
 
--   `state.js`、`config.js`：全專案共用，改名或改初始值會牽動所有模組。
--   `sketch.js` 的 `draw()`：狀態機、物理、動畫、繪圖全混在一起。
--   `level_tiles.js` 的 `checkCollision()`：只回傳有無碰撞、不分方向，沒有單向平台概念。
--   `input.js` 的 `handlePointerTap()` 與 `keyPressed()`：UI 點擊與按鍵分派。
--   `index.html`：載入順序。
+• 基準：808fbf4 → 結果：2e14204（23b5cb5、2ab928a、ebb98c5、1da3729、c99ea48、c529d2b、fbd9d86、b17cd1f、2e14204）
+• 淨改動：6 個檔案，+764／−332 行
+• 改動檔案與函式：
+  ◦ level_tiles.js
+    ▸ 星幣：新增 getCurrentStarCoinRoomKey、countStarCoinsInMapStrings、getStageStarCoinLayoutInfo、resetRunStarCoinCache，新增全域 runCollectedStarCoinIndices、_lastScannedRoomKey；修改 getCurrentStarCoinStageKey、syncStarCoinsFromLevelMap、updateAndDrawStarCoins、commitStageStarCoins。主地圖與秘室的星幣編號接續計算，本局在秘室吃到的星幣，回主地圖後仍算已吃。
+    ▸ checkFlagpole：世界 2 的紅色秘密終點旗 H 現在也能走一般旗桿流程（設定 isSecretClear、固定 10000 分、顯示「SECRET GOAL!」）。原本函式前段就有一段專門偵測 H 的程式，兩條路徑都會處理 H；第二條有 gameState !== "PLAYING" 的檢查，靜態看不會重複觸發。
+    ▸ drawMovingPlatforms：先畫移動軌道（虛線＋端點），再畫平台；支援 waypoints 與垂直範圍 minY/maxY。
+    ▸ 新增 drawWorld2SandstoneTile（世界 2 砂岩磚紋理）；修改 drawMap、drawSecretBgLayer、drawSecretWallLayer。
+  ◦ sketch.js updatePlayerPhysicsAndInput：
+    ▸ 流沙行為改變（請總製作人確認是否刻意）：
+      ▹ 移除「在流沙中按跳躍往上拔 12 像素＋向上衝量」的脫困機制，改為站在流沙上可用一般跳躍。
+      ▹ 下沉速度上限 0.42 → 0.65（變快）。
+      ▹ 移除「流沙！連跳脫困」提示文字。
+      ▹ 時光沙漏狀態只能站在流沙最上層表面，垂直流沙柱與按住 ↓ 時會下沉。
+    ▸ 仙人掌柱 K：腳底那一格也會判定；受傷後向上彈開，避免無敵結束後卡在刺上連續扣血。
+  ◦ level_flow.js：startLevel、exitToWorldMapRestoreEntry 開頭呼叫 resetRunStarCoinCache()；世界 1 讀取 LEVEL_PLATFORMS 時補上 dx: 0 與 _heightAdjustedForExpandedMap 標記。
+  ◦ maps_world1.js：loadLevelMap 在世界 2 把 H 當成旗桿欄；1-4 火棒少了 2 支（原本 cx 1540 與 4100 那兩支，請確認是否刻意）。
+  ◦ ui_hud.js drawNSMBHUD：星幣狀態列改為主地圖＋秘室共用同步顯示。
+  ◦ world_maps.js：2-1 主關卡與 2-1 秘室改由編輯器資料接管（新增 __EDITOR_LEVEL_2_1、__EDITOR_CUSTOM_SUB_2_1）。2-1：245×28、起點（第 2 欄、第 17 列）、假牆 193 格、敵人 13、平台 1、檢查點第 122 欄。秘室：135×22、起點（第 4 欄、第 3 列）、敵人 10、平台 0。原本的建關程式碼仍留在檔案裡，但這兩關不會再執行。
+• 已上傳 GitHub：是（2e14204）
+• 實測：待填
+• 給下一位：
+  ◦ 2-1 與秘室之後只能用編輯器改，不要再改 buildWorld2Level 裡的舊程式碼（改了也不會生效）。
+  ◦ commit 訊息是 GitHub 自動產生的（例如「Update print statement from 'Hello' to 'Goodbye'」實際是 level_tiles.js 改了 600 多行），追查時請以本紀錄為準。
 
-## AI 職責
+2026-11-27～28 --- 修改者待填 --- 秘室專屬檢查點、垂直鏡頭、自訂出生點（7 筆 commit）
 
-### Gemini --- 主要實作者
+• 基準：787af6a → 結果：ba6997a（495a024、4f5cf38、2bf5eba、0e33042、4eb6b75、be9448b、ba6997a）
+• 改動檔案與函式：
+  ◦ level_flow.js：新增 enterSubSecret（進入秘室共用函式，首次進入與重生都用它）、resetAllCheckpoints、getDefaultMapSpawnY；新增 window.subSecretCheckpointState（秘室檢查點與主關卡分開存）；讀取地圖資料的 spawnCol/spawnRow 作為出生點；修改 startLevel、exitToWorldMapRestoreEntry。
+  ◦ sketch.js：新增 updateCameraPosition 與全域 cameraY（垂直鏡頭，支援高於 15 列的地圖）；移除 pipeFadeAlpha；修改 draw、updatePlayerPhysicsAndInput。
+  ◦ level_tiles.js：修改 checkEnterPipe、checkFlagpole（碰到秘室的 R 寫入秘室檢查點）、drawPipesOnly、drawMap（城堡材質選擇）。
+  ◦ ui_worldmap.js enterSelectedMapNode：進入關卡時重設檢查點。
+• 對應任務單：《任務單_秘室專屬檢查點》，並完成垂直鏡頭。
+• 已上傳 GitHub：是
+• 實測：待填（Claude 12/04 自動化測試已涵蓋秘室載入，無錯誤；秘室內死亡重生沒有測）
 
--   依已批准需求負責主要程式實作與整合。
--   修改前確認最新 GitHub 版本、目標檔案與相關函式。
--   每次交付列出修改檔案、函式、行為變更、風險與測試方式。
+2026-11-26 --- 修改者待填 --- 2-1 秘室美術收尾（8 筆 commit）
 
-### Claude --- 程式碼審查員
+• 基準：521773c → 結果：787af6a（6d40983、2567642、2bebd48、69b66ca、04d2c69、7c9ecac、cdbe70b、787af6a）
+• 改動檔案與函式：
+  ◦ sketch.js：新增 applySkyBackground（天空顏色判斷合併成一個函式，秘室有自己的深色）；修改 draw、drawDeathAnimation、updatePlayerPhysicsAndInput。
+  ◦ assets.js buildTexturePack：新增世界 2 砂岩城堡材質（CASTLE_SAND_TOP/WALL/DOOR）。
+  ◦ level_tiles.js drawMap：世界 2 城堡改用砂岩材質等。
+  ◦ world2_atmosphere.js：背景與秘室美術（+109 行）。
+  ◦ world2_sandworm.js updateSandwormBoss（+18 行）。
+  ◦ world_maps.js buildWorld2SubSecretMap：秘室地圖重寫。
+• 對應任務單：《任務單_2-1秘室美術收尾》（任務 0 清除殘留平台、任務 1 天空顏色、任務 4 砂岩城堡等）。
+• 已上傳 GitHub：是
+• 實測：待填
 
--   檢查架構、跨檔案依賴、潛在 Bug 與回歸風險。
--   提供具體證據：檔案、函式、程式碼區段。
--   未經要求，不直接重寫整個模組或 `draw()`。
--   靜態檢查不等於實機測試，會明確標示。
+三、舊紀錄的狀態修正清單
 
-### DeepSeek --- 技術研究員
+「實際」欄的 commit 是該功能第一次出現在 main 的位置（git log 查得）。「已在 main」只代表程式已上傳，不代表已實機測試，實測欄請總製作人依實際情況填。
 
--   提供替代演算法、邏輯分析與方案比較。
--   說明各方案的優缺點、複雜度與副作用。
--   未讀取程式碼前，不可把推論說成已確認的程式事實。
+舊紀錄
+HANDOFF 目前寫
+實際
+版本基準
+最新 808fbf4，2e14204 未上傳
+最新是 2e14204，已上傳
+12-01 Gemini 火棒／Boss 筆刷
+待驗證 1-4 與編輯器匯入匯出
+已上傳（5b1b800～808fbf4）。編輯器匯入匯出 Claude 12/04 已驗證世界 2 無損；1-4 火棒仍待實機，且 12/03 少了 2 支火棒
+11-30 Gemini 城堡門洞、1-3 平台高度、LEVEL_PLATFORMS 雙向讀寫
+否／未測
+已上傳（a3e084e 11-30、0e72c90 11-30、23b5cb5 12-03）
+11-29 Gemini 星星大金幣 Z、未通關回溯、洞窟藍磚
+否／部分已測
+已上傳（ac7b78c 11-29），12/03 又擴充成跨房間同步
+11-29 Gemini 假牆 X 系列、三層密室
+否／均未測
+已上傳（ac7b78c 11-29 起）
+11-25 Gemini 2-1 主關卡、秘室美術、遺漏補齊
+否／待驗收
+已上傳（bba0996、521773c 11-25，cdbe70b 11-26）；2-1 背景已不符合 12/03 的新地圖（見 12-04 紀錄）
+11-24 DeepSeek 死亡與變身動畫補畫單向平台
+否／未測
+已上傳（4a83cd6）
+待辦：編輯器 V3.5 需要遊戲端支援動態高度、垂直鏡頭、spawnCol、秘室檢查點
+待辦
+遊戲端都已實作（11-27～28）
+待辦：用合併覆蓋檔實測 2-1～2-5、秘室、補給室
+待辦
+Claude 12/04 已做自動化匯入匯出比對（無損）；仍需實機遊玩
 
-### ChatGPT --- 規格整理與 QA 顧問
+四、之後上傳的建議
 
--   協助整理需求、測試案例、遊戲平衡與審查意見。
--   比較不同 AI 的方案，指出衝突與未解問題。
--   不宣稱已完成未實際執行的瀏覽器或裝置測試。
-
-### 使用者 --- 遊戲總製作人
-
--   決定需求優先順序、採納方案與批准修改。
--   負責實際遊玩與裝置測試，回報結果。
--   對正式版本與合併結果作最終確認。
-
-## 修改規則
-
-1.  **單一修改者（以檔案為單位）：** 同一時間只指定一個 AI 修改同一個檔案。不同檔案可由不同 AI 同時修改，但前提是兩者沒有互相依賴；只要涉及共用函式、共用全域變數或上述高風險共用區，就改為依序進行。
-2.  **2.11 優先：** 以 2.11 拆檔版為基準，不引用 2.1 單檔版的行號或結構。
-3.  **先讀後改：** 先讀本文件組與目標檔案的最新程式碼，再提出修改。
-4.  **不猜測程式結構：** 未看到程式碼前，不可捏造函式、變數、行號或檔案內容。
-5.  **保留架構：** 未經批准，不改成 ES Modules、打包工具，也不合併或重新切分檔案。
-6.  **最小修改：** 優先小範圍、可回退的修改，不順手重構無關功能。
-7.  **新增全域變數與檔案：** 只供單一模組使用的變數放在該模組檔案開頭；跨模組共用的放 `state.js`；常數放 `config.js`。新增檔案時，必須同步更新 `index.html` 的載入順序與 `README.md` 的檔案結構，並確認 `sketch.js` 仍在最後。
-8.  **改名前先全專案搜尋：** 全域函式與變數是跨檔案共用的。重新命名、刪除或改變參數前，先搜尋所有檔案中的使用處。
-9.  **碰撞與狀態機需追蹤呼叫點：** 修改 `checkCollision()`、`draw()`、`gameState` 或輸入分派前，先搜尋所有相關呼叫與依賴。新增或改名 `gameState` 時，要檢查 `draw()` 內所有 `if (gameState === ...)`、`keyPressed`、`handlePointerTap`。
-10. **關卡識別要分世界：** 不可只用 `currentLevel === 4` 判斷世界 1 魔王城或世界 2 礦坑，需同時檢查 `currentWorld`。
-11. **交付方式（使用者以手機／網頁編輯 GitHub 時）：** 檔案不大時交付「整個檔案」；較大的檔案（例如 `sketch.js`）交付「整個目標函式的替換版本」，並標明檔名、函式名稱與替換範圍。不要只貼片段而不說明位置。
-12. **備份與版本控制：** 修改前建立 Git 分支或備份（可在 GitHub 網頁操作）；整合前檢查差異；`main` 保持可玩的穩定版本。
-13. **不冒稱測試：** 靜態檢查、推理、瀏覽器測試與真實裝置測試要分開標示。
-14. **使用者批准：** 重大設計變更、數值調整或架構遷移，先提出方案等待使用者批准。
-
-## 協作交接與撞檔處理
-
-AI 之間無法直接溝通，使用者是唯一的傳遞者。為了讓使用者的負擔最小，統一用 `HANDOFF.md`。
-
-### 交接流程
-
-1.  **派工前**：使用者在 `HANDOFF.md` 的「檔案鎖」登記修改者與檔案，並把 `HANDOFF.md`（檔案鎖＋最近 3 筆交接）與目標檔案目前版本一起交給該 AI。
-2.  **交付時**：修改者除了「每次交付格式」之外，必須附上「交接摘要」（格式在 `HANDOFF.md`），由使用者貼進交接紀錄。
-3.  **審查時**：審查者只看使用者給的差異或最新檔案，不憑記憶或舊版本回覆。
-4.  **上傳後**：使用者清除檔案鎖，並記下 commit 代號。
-
-### 預防撞檔
-
--   任何修改都必須標明「基準 commit」。若基準與目前 GitHub 最新版不同，該修改視為過期，必須先重讀最新檔案再重做。
--   開工前先看「檔案鎖」；被鎖定的檔案只能審查，不能修改。
--   高風險共用區一律依序進行，不同時修改。
--   同時進行的任務必須是不同檔案，且彼此沒有共用函式或共用變數的依賴。不確定時視為有依賴，改為依序進行。
-
-### 撞檔時怎麼處理
-
-若兩位 AI 仍然基於同一個基準修改了同一個檔案：
-
-1.  **不要擇一直接覆蓋，也不要兩份都貼進 GitHub。**
-2.  使用者把「基準版本」與「兩份修改後的函式或檔案」一起交給審查者（Claude），請他列出：兩邊各改了什麼、有沒有改到同一函式、是否互相衝突。
-3.  由原本被指定的實作者（預設為 Gemini）依審查結果產出一份「整合版」，其他 AI 不再各自修改。
-4.  整合版經審查者檢查後，由使用者實測，通過再上傳並更新 `HANDOFF.md` 與 `CHANGELOG.md`。
-
-## 重大更新審查流程
-
-1.  使用者提出需求與驗收條件。
-2.  Gemini 提出實作方案與影響檔案、函式。
-3.  Claude 審查架構、邊界條件與回歸風險（高風險共用區為必審）。
-4.  DeepSeek 提供替代方案或演算法分析。
-5.  ChatGPT 整理 QA 案例、平衡性與意見衝突。
-6.  使用者選定方案。
-7.  指定一個 AI 實作。
-8.  其他 AI 審查差異，不平行覆寫同一檔案。
-9.  使用者或指定測試者實際測試。
-10. 通過後更新 `CHANGELOG.md`、`BUG_TRACKER.md` 與必要的專案文件。
-
-## 回歸測試最低清單
-
-開始畫面 → 大地圖 → 1-1 → 吃蘑菇／火焰花 → 死亡與復活 → 通關 → 1-2 水管 → 手機虛擬按鍵 → 世界 2 補給屋與 2-4 水管。依修改範圍再增加項目。
-
-## 每次交付格式
-
--   基準版本／commit：
--   修改檔案：
--   修改函式／區段：
--   修改目的：
--   具體變更：
--   可能影響（含是否動到高風險共用區、是否影響載入順序）：
--   測試步驟：
--   實際測試結果：
--   尚未解決／回退方式：
+• commit 訊息請寫一句真正的說明，例如「修正 2-1 背景高度」，不要用 GitHub 自動產生的訊息。HANDOFF 靠 commit 代號追查，訊息錯了很難找。
+• 一次任務盡量一次上傳，或在 HANDOFF 寫清楚「這個任務涵蓋哪幾個 commit」。
